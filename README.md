@@ -1,0 +1,68 @@
+# LibraLoan
+
+A library loans web app for students and librarians, built from our LibraLoan Figma file.
+Members can search the catalog, borrow, renew and reserve books. Librarians can issue and return books at the desk and keep track of overdue items.
+
+> **Status:** frontend only, using **mock data**. Nothing is saved: reloading the page resets it.
+
+## Run it
+
+Needs [Node.js](https://nodejs.org) 20 or newer.
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+```
+
+Other scripts:
+
+| Command | What it does |
+| --- | --- |
+| `npm run build` | Type-checks, then builds to `dist/` |
+| `npm run preview` | Serves the built `dist/` |
+| `npm run typecheck` | Type-checks only |
+
+### Demo accounts (any password)
+
+| Role | ID |
+| --- | --- |
+| Member (Abena Mensah) | `10987654` |
+| Librarian (Kofi Boateng) | `L0001` |
+
+Other members for testing the desk: `10987655`–`10987658`. Example barcodes: `CS-0051-02`, `CS-0513-01`, `LIT-8239-02`.
+
+## Screens
+
+| Figma frame | Route | File |
+| --- | --- | --- |
+| Sign in | — | `src/pages/SignIn.tsx` |
+| Member dashboard | `#/dashboard` | `src/pages/member/Dashboard.tsx` |
+| Search catalog | `#/catalog` | `src/pages/member/Catalog.tsx` |
+| Book details | `#/books/:id` | `src/pages/member/BookDetails.tsx` |
+| My loans | `#/loans` | `src/pages/member/MyLoans.tsx` |
+| Librarian overview | `#/staff` | `src/pages/librarian/Overview.tsx` |
+| Issue / Return | `#/staff/desk` | `src/pages/librarian/IssueReturn.tsx` |
+
+The sidebar links that have no Figma frame yet (Reservations, Fines, and the librarian Catalog, Members, Overdues and Reports pages) have simple working versions. Update them once they're designed.
+
+## Project layout
+
+```
+src/
+  data/        types.ts (data shapes) and mock.ts (fake data, "today" = 24 Nov 2026)
+  lib/         store.tsx (state + actions), router.tsx (tiny hash router), dates.ts
+  components/  AppShell (sidebar), LoansTable, Toast, ui.tsx (Badge, StatCard, BookCover, PageHeader)
+  pages/       one file per screen
+  styles/      global.css (design tokens from Figma at the top)
+```
+
+- **Colours, radii and fonts** live as CSS variables at the top of `src/styles/global.css`. Use them instead of hard-coding hex values.
+- **Adding a screen:** create it in `src/pages/`, then add a line to `ROUTES` in `src/App.tsx` and, if it needs one, a sidebar link in `src/components/AppShell.tsx`.
+- **Connecting a backend:** every action in `src/lib/store.tsx` (`borrow`, `renew`, `reserve`, `issue`, `returnCopy`, …) has a comment showing the API endpoint it maps to. Replace the in-memory updates with `fetch` calls when the API is ready.
+
+## Working as a team
+
+1. Never commit straight to `main`. Make a branch for each task: `git checkout -b yourname/short-description`.
+2. Keep pull requests small, one screen or feature at a time, and ask a teammate to review.
+3. Run `npm run build` before opening a PR. It must pass.
+4. Pull `main` often (`git pull origin main`) to avoid big merge conflicts.
