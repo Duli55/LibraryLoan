@@ -1,5 +1,4 @@
 import { Badge, PageHeader, StatCard } from '../../components/ui';
-import { DAILY_FINE } from '../../data/mock';
 import { formatCedis, formatDate } from '../../lib/dates';
 import { fineFor, useStore } from '../../lib/store';
 
@@ -14,7 +13,7 @@ export default function Fines() {
 
   return (
     <>
-      <PageHeader title="Fines" subtitle={`Late returns are charged ${formatCedis(DAILY_FINE)} per day`} />
+      <PageHeader title="Fines" subtitle={`Late returns are charged ${formatCedis(store.settings.dailyFine)} per day`} />
 
       <div className="stats">
         <StatCard label="Outstanding" value={formatCedis(unpaid + pending)} tone={unpaid + pending > 0 ? 'danger' : 'success'} />
