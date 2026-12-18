@@ -27,7 +27,10 @@ Other scripts:
 | Role | ID |
 | --- | --- |
 | Member (Abena Mensah) | `10987654` |
-| Librarian (Kofi Boateng) | `L0001` |
+| Librarian (Kofi Boateng): use **Staff sign in** | `L0001` |
+| Admin (Akosua Darko): use **Admin sign in** | `A0001` |
+
+Each account type signs in on its own form, so members, librarians and the admin each see a separate part of the app.
 
 Other members for testing the desk: `10987655`–`10987658`. Example barcodes: `CS-0051-02`, `CS-0513-01`, `LIT-8239-02`.
 
@@ -42,6 +45,10 @@ Other members for testing the desk: `10987655`–`10987658`. Example barcodes: `
 | My loans | `#/loans` | `src/pages/member/MyLoans.tsx` |
 | Librarian overview | `#/staff` | `src/pages/librarian/Overview.tsx` |
 | Issue / Return | `#/staff/desk` | `src/pages/librarian/IssueReturn.tsx` |
+| Admin overview *(no Figma frame yet)* | `#/admin` | `src/pages/admin/AdminOverview.tsx` |
+| Admin users, books, fines, reports, settings | `#/admin/...` | `src/pages/admin/` |
+
+**Admin vs librarian:** librarians run the desk (issue, return, overdues). The admin manages the whole library: suspends or reactivates members, adds librarians, adds books and copies, marks fines as paid, sees reports, and changes library rules (max loans, loan period, fine per day, renewals, hold time).
 
 The sidebar links that have no Figma frame yet (Reservations, Fines, and the librarian Catalog, Members, Overdues and Reports pages) have simple working versions. Update them once they're designed.
 

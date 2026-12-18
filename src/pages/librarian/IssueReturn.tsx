@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { BookCover, PageHeader, initials } from '../../components/ui';
 import { useToast } from '../../components/Toast';
-import { MAX_LOANS } from '../../data/mock';
 import { addDays, formatCedis, formatDate } from '../../lib/dates';
-import { fineFor, useStore } from '../../lib/store';
+import { fineFor, isBorrower, useStore } from '../../lib/store';
 
 type Mode = 'issue' | 'return';
 
@@ -15,7 +14,7 @@ export default function IssueReturn() {
   const [mode, setMode] = useState<Mode>('issue');
 
   const member = store.getMember(memberId.trim());
-  const validMember = member && member.role !== 'librarian' ? member : undefined;
+  const validMember = member && isBorrower(member) ? member : undefined;
   const memberLoans = validMember ? store.loans.filter((l) => l.memberId === validMember.id) : [];
   const memberFines = validMember
     ? store.pastLoans.filter((p) => p.memberId === validMember.id && !p.finePaid).reduce((s, p) => s + p.fine, 0) +
@@ -110,7 +109,7 @@ export default function IssueReturn() {
                       <tr><td>Loan period</td><td>{found.book.loanPeriodDays} days</td></tr>
                       <tr>
                         <td>Loans after issue</td>
-                        <td>{validMember ? `${memberLoans.length + 1} of ${MAX_LOANS}` : '—'}</td>
+                        <td>{validMember ? `${memberLoans.length + 1} of ${store.settings.maxLoans}` : '—'}</td>
                       </tr>
                     </>
                   ) : loanForCopy ? (

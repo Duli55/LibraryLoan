@@ -3,7 +3,7 @@ import { Badge, PageHeader } from '../../components/ui';
 import { useToast } from '../../components/Toast';
 import { formatCedis, formatDate } from '../../lib/dates';
 import { Link } from '../../lib/router';
-import { availability, fineFor, useStore } from '../../lib/store';
+import { availability, fineFor, isBorrower, useStore } from '../../lib/store';
 import { overdueLoans } from './Overview';
 
 /** Simpler librarian pages that are not in the Figma file yet. */
@@ -51,7 +51,7 @@ export function StaffMembers() {
   const store = useStore();
   const [q, setQ] = useState('');
   const list = store.members
-    .filter((m) => m.role !== 'librarian')
+    .filter(isBorrower)
     .filter((m) => `${m.name} ${m.id} ${m.email}`.toLowerCase().includes(q.trim().toLowerCase()));
 
   return (

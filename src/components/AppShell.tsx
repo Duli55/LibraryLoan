@@ -19,22 +19,31 @@ const STAFF_NAV = [
   { to: '/staff/reports', label: 'Reports' },
 ];
 
-const ROLE_LABEL = { student: 'Student', staff: 'Staff', librarian: 'Librarian' };
+const ADMIN_NAV = [
+  { to: '/admin', label: 'Overview' },
+  { to: '/admin/users', label: 'Users' },
+  { to: '/admin/books', label: 'Books' },
+  { to: '/admin/fines', label: 'Fines' },
+  { to: '/admin/reports', label: 'Reports' },
+  { to: '/admin/settings', label: 'Settings' },
+];
+
+const ROLE_LABEL = { student: 'Student', staff: 'Staff', librarian: 'Librarian', admin: 'Admin' };
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { path } = useRouter();
   const { currentMember, signOut } = useStore();
-  const isLibrarian = currentMember?.role === 'librarian';
-  const nav = isLibrarian ? STAFF_NAV : MEMBER_NAV;
+  const role = currentMember?.role;
+  const nav = role === 'admin' ? ADMIN_NAV : role === 'librarian' ? STAFF_NAV : MEMBER_NAV;
 
   // Highlight the closest matching item ("/books/x" counts as "Search catalog").
   const activeTo =
     [...nav].sort((a, b) => b.to.length - a.to.length).find((n) => path === n.to || path.startsWith(`${n.to}/`))?.to ??
-    (path.startsWith('/books/') ? '/catalog' : '');
+    (path.startsWith('/books/') ? (role === 'admin' ? '/admin/books' : role === 'librarian' ? '/staff/catalog' : '/catalog') : '');
 
   return (
-    <div className="shell">
-      <aside className="sidebar">
+    <div className={`shell${role === 'admin' ? ' shell--admin' : ''}`}>
+      <aside className={`sidebar${role === 'admin' ? ' sidebar--admin' : ''}`}>
         <div className="logo">
           Libra<span>Loan</span>
         </div>

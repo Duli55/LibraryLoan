@@ -21,7 +21,8 @@ export default function BookDetails({ id }: { id: string }) {
   }
 
   const avail = availability(book, store.reservations, store.loans);
-  const isLibrarian = store.currentMember?.role === 'librarian';
+  const role = store.currentMember?.role;
+  const isLibrarian = role === 'librarian' || role === 'admin'; // staff view: no Borrow/Reserve buttons
 
   return (
     <>
@@ -29,7 +30,7 @@ export default function BookDetails({ id }: { id: string }) {
         title="Book details"
         subtitle={
           <span className="breadcrumb">
-            <Link to={isLibrarian ? '/staff/catalog' : '/catalog'}>Catalog</Link> / {book.category} / {book.title}
+            <Link to={role === 'admin' ? '/admin/books' : isLibrarian ? '/staff/catalog' : '/catalog'}>Catalog</Link> / {book.category} / {book.title}
           </span>
         }
       />
