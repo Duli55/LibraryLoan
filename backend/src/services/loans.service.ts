@@ -148,8 +148,12 @@ export async function borrowBook(memberIdRaw: string, bookIdRaw: string) {
   return runCheckout(memberId, bookId);
 }
 
-export async function issueCopy(memberIdRaw: string, barcodeRaw: string) {
-  const memberId = assertObjectId(memberIdRaw, "member");
+export async function issueCopy(libraryId: string, barcodeRaw: string) {
+  const member = await Member.findOne({ memberId: libraryId.trim() });
+  if (!member || member.role === "librarian") {
+    throw new HttpError(404, "Enter a valid member library ID.");
+  }
+  const memberId = member._id;
   const code = barcodeRaw.trim().toUpperCase();
   if (!code) throw new HttpError(400, "Barcode is required.");
 
@@ -327,8 +331,8 @@ export async function cancelReservation(
       const reservation = await Reservation.findById(reservationId).session(session);
       if (!reservation) throw new HttpError(404, "Reservation not found.");
 
-      const isStaff = requester.role === "librarian" || requester.role === "staff";
-      if (!isStaff && reservation.member.toString() !== requester.id) {
+      const isLibrarian = requester.role === "librarian";
+      if (!isLibrarian && reservation.member.toString() !== requester.id) {
         throw new HttpError(403, "Forbidden.");
       }
 

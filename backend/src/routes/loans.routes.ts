@@ -45,7 +45,7 @@ export function createLoansRouter(
   router.post("/loans/:id/renew", requireAuth, async (req, res, next) => {
     try {
       const user = getUser(req);
-      const loan = await renewLoan(req.params.id, user);
+      const loan = await renewLoan(String(req.params.id), user);
       res.json({ data: loan });
     } catch (err) {
       next(err);
@@ -91,7 +91,7 @@ export function createLoansRouter(
   router.post("/reservations/:id/cancel", requireAuth, async (req, res, next) => {
     try {
       const user = getUser(req);
-      const reservation = await cancelReservation(req.params.id, user);
+      const reservation = await cancelReservation(String(req.params.id), user);
       res.json({ data: reservation });
     } catch (err) {
       next(err);
@@ -104,7 +104,7 @@ export function createLoansRouter(
     requireRole("librarian"),
     async (req, res, next) => {
       try {
-        const result = await pickUpReservation(req.params.id);
+        const result = await pickUpReservation(String(req.params.id));
         res.status(201).json({ data: result });
       } catch (err) {
         next(err);
