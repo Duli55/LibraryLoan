@@ -52,6 +52,32 @@ Other members for testing the desk: `10987655`–`10987658`. Example barcodes: `
 
 The sidebar links that have no Figma frame yet (Reservations, Fines, and the librarian Catalog, Members, Overdues and Reports pages) have simple working versions. Update them once they're designed.
 
+## Connecting to the backend
+
+The frontend talks to the backend only through **`src/lib/api.ts`**.
+
+1. Copy `.env.example` to `.env`.
+2. Set `VITE_API_URL` to where the backend runs (default `http://localhost:4000/api`).
+3. Keep `VITE_USE_MOCK=true` to use the sample data, or set it to `false` to use the real backend. The sidebar shows which one is in use: **Sample data**, **Live · connected** or **Server offline**.
+
+Using the API in a page:
+
+```tsx
+import { api } from '../lib/api';
+import { useAsync, useAction } from '../lib/useAsync';
+import { LoadingState, ErrorState } from '../components/ui';
+
+const loans = useAsync(() => api.loans.mine(), []);
+if (loans.loading) return <LoadingState />;
+if (loans.error) return <ErrorState message={loans.error} onRetry={loans.reload} />;
+
+const renew = useAction(() => api.loans.renew(id), 'Renewed.');
+<button className="btn" disabled={renew.pending} onClick={() => renew.run().then(notify)}>Renew</button>
+```
+
+- Errors from the backend (`{ "error": "Member already has 5 loans." }`) are shown as they are. Network problems, timeouts (15 s) and server errors get friendly messages.
+- Sign-in: until Abbey's login is merged, NK's backend reads the temporary `x-dev-user-id` / `x-dev-role` headers (`devUserStore` in `api.ts`). After that, the token from `POST /auth/login` is sent as `Authorization: Bearer …` (`tokenStore`).
+
 ## Project layout
 
 ```

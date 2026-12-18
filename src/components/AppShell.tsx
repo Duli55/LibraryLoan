@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, useRouter } from '../lib/router';
+import { ApiStatus } from './ApiStatus';
 import { useStore } from '../lib/store';
 
 const MEMBER_NAV = [
@@ -64,6 +65,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span>
               {currentMember.name} · {ROLE_LABEL[currentMember.role]}
             </span>
+            <ApiStatus />
             <button type="button" onClick={signOut}>
               Sign out
             </button>

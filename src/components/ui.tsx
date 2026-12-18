@@ -80,3 +80,46 @@ export function initials(name: string) {
     .join('')
     .toUpperCase();
 }
+
+/* ---------- loading & error states (use with useAsync / useAction from lib/useAsync.ts) ---------- */
+
+export function Spinner({ size = 20 }: { size?: number }) {
+  return <span className="spinner" style={{ width: size, height: size }} aria-hidden="true" />;
+}
+
+/** Shown while a page or card is waiting for the server. */
+export function LoadingState({ label = 'Loading…', rows = 3 }: { label?: string; rows?: number }) {
+  return (
+    <div className="state" role="status" aria-live="polite">
+      <div className="state__row">
+        <Spinner />
+        <span className="muted">{label}</span>
+      </div>
+      <div className="skeletons" aria-hidden="true">
+        {Array.from({ length: rows }, (_, i) => (
+          <span key={i} className="skeleton" style={{ width: `${90 - i * 12}%` }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Shown when loading failed. The message comes from the server or a friendly default in lib/api.ts. */
+export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div className="state state--error" role="alert">
+      <strong>Couldn’t load this</strong>
+      <span>{message}</span>
+      {onRetry && (
+        <button type="button" className="btn btn--outline btn--sm" onClick={onRetry}>
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Shown when a list loaded fine but has nothing in it. */
+export function EmptyState({ children }: { children: ReactNode }) {
+  return <p className="placeholder">{children}</p>;
+}
