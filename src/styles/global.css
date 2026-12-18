@@ -32,6 +32,29 @@
   -webkit-font-smoothing: antialiased;
 }
 
+
+/* Dark mode colours. Used on member screens when dark mode is on. */
+:root[data-theme='dark'] {
+  --bg: #0f1419;
+  --surface: #182028;
+  --text: #e6edf3;
+  --muted: #9aa7b4;
+  --placeholder: #7a8794;
+  --border: #2a3440;
+  --border-soft: #222b35;
+  --input-border: #3a4654;
+  --brand: #0b3a46;
+  --brand-dark: #0f4c5c;
+  --on-brand-muted: #d5e6ea;
+
+  --success-bg: #143d26;
+  --success-fg: #86efac;
+  --warning-bg: #4a3610;
+  --warning-fg: #fcd34d;
+  --danger-bg: #4c1d1d;
+  --danger-fg: #fca5a5;
+}
+
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; }
 h1, h2, h3, p { margin: 0; }
@@ -65,7 +88,7 @@ button, input, select { font: inherit; }
 .input {
   height: 47px; width: 100%; padding: 0 14px;
   border: 1px solid var(--input-border); border-radius: var(--radius);
-  background: #fff; color: #000; font-size: 15px;
+  background: var(--surface); color: var(--text); font-size: 15px;
 }
 .input::placeholder { color: var(--placeholder); }
 select.input { padding-left: 18px; appearance: auto; }
@@ -279,3 +302,10 @@ select.input { padding-left: 18px; appearance: auto; }
 @media (max-width: 1100px) { .admin-grid { grid-template-columns: 1fr; } .form-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 860px) { .shell--admin { background: none; } .stats--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .form-grid { grid-template-columns: 1fr; } .bar__row { grid-template-columns: 110px 1fr 36px; } }
+
+/* Dark mode: parts that used fixed white or dark colours. */
+:root[data-theme='dark'] .btn--outline { background: var(--surface); color: var(--text); border-color: var(--input-border); }
+:root[data-theme='dark'] .btn--outline:hover { background: var(--border-soft); }
+:root[data-theme='dark'] .nav a.active { background: var(--surface); color: var(--text); }
+:root[data-theme='dark'] .toast { background: #26313d; color: #fff; }
+:root[data-theme='dark'] .link { color: #8fd3e0; }
