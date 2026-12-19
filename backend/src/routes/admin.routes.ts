@@ -9,13 +9,14 @@ import * as admin from "../services/admin.service.js";
  *   GET   /admin/overview                    counts for the admin dashboard
  *   GET   /admin/members?role=&q=&suspended= list accounts (with active loan counts)
  *   PATCH /admin/members/:memberId/suspension { suspended: true|false }   (library ID, e.g. 10987654)
- *   POST  /admin/staff                       { memberId, name, email, password } → new librarian
+ *   POST  /admin/staff                       { name, email, password, memberId? } → new librarian (ID generated)
  *   GET   /admin/books                       catalog with copy counts
  *   POST  /admin/books                       { title, authors, category, format?, shelf?, branch?, loanPeriodDays?, copies? }
  *   POST  /admin/books/:slug/copies          { count }
+ *   GET   /admin/fines/summary               unpaid fines, fines building up on overdue loans, totals
  *   GET   /admin/fines?status=unpaid|paid|all
  *   POST  /admin/fines/:loanId/paid
- *   GET   /admin/reports?days=30
+ *   GET   /admin/reports?days=30             leave days out for all time
  *   GET   /admin/settings
  *   PUT   /admin/settings                    { maxLoans?, loanPeriodDays?, dailyFine?, renewalsPerSemester?, holdDays? }
  */
@@ -53,6 +54,7 @@ export function createAdminRouter() {
   router.post("/books", send(201, (req) => admin.addBook(req.body ?? {})));
   router.post("/books/:slug/copies", send(201, (req) => admin.addCopies(String(req.params.slug), req.body?.count)));
 
+  router.get("/fines/summary", send(200, () => admin.getFinesSummary()));
   router.get("/fines", send(200, (req) => admin.listFines(text(req.query.status) ?? "unpaid")));
   router.post("/fines/:loanId/paid", send(200, (req) => admin.markFinePaid(String(req.params.loanId))));
 

@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react';
-import { PageHeader } from '../../components/ui';
+import { useEffect, useState, type FormEvent } from 'react';
+import { ErrorState, LoadingState, PageHeader } from '../../components/ui';
 import { useToast } from '../../components/Toast';
 import type { Settings } from '../../data/types';
-import { useStore } from '../../lib/store';
+import { useAdminSettings } from '../../lib/adminData';
 
 const FIELDS: { key: keyof Settings; label: string; hint: string; step?: number; min: number; max: number }[] = [
   { key: 'maxLoans', label: 'Max loans per member', hint: 'Books one member can have at once', min: 1, max: 20 },
@@ -13,19 +13,33 @@ const FIELDS: { key: keyof Settings; label: string; hint: string; step?: number;
 ];
 
 export default function AdminSettings() {
-  const store = useStore();
+  const settings = useAdminSettings();
   const notify = useToast();
-  const [draft, setDraft] = useState<Settings>(store.settings);
-  const changed = FIELDS.some((f) => draft[f.key] !== store.settings[f.key]);
+  const [draft, setDraft] = useState<Settings | null>(settings.data);
+  const [saving, setSaving] = useState(false);
+  const saved = settings.data;
 
-  const submit = (e: FormEvent) => {
+  // Fill the form once the settings arrive (and again after saving).
+  useEffect(() => {
+    if (saved) setDraft(saved);
+  }, [saved]);
+
+  const header = <PageHeader title="Settings" subtitle="Library rules. Changes apply to new loans." search={false} />;
+  if (!saved || !draft) {
+    return <>{header}{settings.error ? <ErrorState message={settings.error} onRetry={settings.reload} /> : <LoadingState label="Loading settings…" />}</>;
+  }
+
+  const changed = FIELDS.some((f) => draft[f.key] !== saved[f.key]);
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    notify(store.updateSettings(draft));
+    setSaving(true);
+    notify(await settings.save(draft));
+    setSaving(false);
   };
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="Library rules. Changes apply to new loans." search={false} />
+      {header}
       <section className="card">
         <form onSubmit={submit}>
           <div className="form-grid">
@@ -39,15 +53,15 @@ export default function AdminSettings() {
                   max={f.max}
                   step={f.step ?? 1}
                   value={draft[f.key]}
-                  onChange={(e) => setDraft((d) => ({ ...d, [f.key]: Number(e.target.value) }))}
+                  onChange={(e) => setDraft({ ...draft, [f.key]: Number(e.target.value) })}
                 />
                 <span className="muted" style={{ fontSize: 13 }}>{f.hint}</span>
               </label>
             ))}
           </div>
           <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
-            <button className="btn" type="submit" disabled={!changed}>Save settings</button>
-            <button className="btn btn--outline" type="button" disabled={!changed} onClick={() => setDraft(store.settings)}>Undo changes</button>
+            <button className="btn" type="submit" disabled={!changed || saving}>{saving ? 'Saving…' : 'Save settings'}</button>
+            <button className="btn btn--outline" type="button" disabled={!changed} onClick={() => setDraft(saved)}>Undo changes</button>
           </div>
         </form>
       </section>

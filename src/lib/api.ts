@@ -95,6 +95,69 @@ export interface AuthResult {
   member: ApiMember;
 }
 
+/* ---------- admin (Emmanuel's /api/admin routes, admin login only) ---------- */
+
+export interface AdminMemberRow {
+  id: string;
+  memberId: string;
+  name: string;
+  email: string;
+  role: ApiMember['role'];
+  renewalsLeft: number;
+  suspended: boolean;
+  activeLoans: number;
+  finesOwed: number;
+}
+
+export interface AdminBookRow {
+  id: string;
+  slug: string;
+  title: string;
+  authors: string;
+  category: string;
+  format: 'Print book' | 'E-book';
+  shelf?: string;
+  copies: { total: number; in: number; out: number; held: number };
+}
+
+export interface LibrarySettings {
+  maxLoans: number;
+  loanPeriodDays: number;
+  dailyFine: number;
+  renewalsPerSemester: number;
+  holdDays: number;
+}
+
+export interface AdminOverviewData {
+  members: Record<'student' | 'staff' | 'librarian' | 'admin', number>;
+  suspended: number;
+  books: number;
+  copies: { total: number; in: number; out: number; held: number };
+  activeLoans: number;
+  overdueLoans: number;
+  unpaidFines: { count: number; total: number };
+  byCategory: { category: string; loans: number }[];
+  settings: LibrarySettings;
+  recent: { id: string; member: string; title: string; action: 'Borrowed' | 'Returned'; at: string }[];
+}
+
+export interface AdminFinesData {
+  dailyFine: number;
+  totals: { unpaid: number; accruing: number; collected: number };
+  unpaid: { id: string; member: string; title: string; returnedOn: string | null; amount: number }[];
+  overdue: { id: string; member: string; title: string; dueDate: string; daysLate: number; fine: number }[];
+}
+
+export interface AdminReportsData {
+  borrowed: number;
+  returned: number;
+  byCategory: { category: string; loans: number }[];
+  topBooks: { slug: string; title: string; loans: number }[];
+  topMembers: { memberId: string; name: string; loans: number }[];
+  byMemberType: { role: string; loans: number }[];
+  fines: { collected: number; unpaid: number; lateReturns: number };
+}
+
 /* ---------- core request ---------- */
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -221,5 +284,25 @@ export const api = {
       request<unknown>('POST', '/feedback', { body }),
     /** Librarian inbox. */
     list: (status?: 'new' | 'read' | 'resolved') => request<unknown[]>('GET', '/feedback', { query: { status } }),
+  },
+
+  admin: {
+    overview: () => request<AdminOverviewData>('GET', '/admin/overview'),
+    members: (query: { role?: string; q?: string } = {}) => request<AdminMemberRow[]>('GET', '/admin/members', { query }),
+    /** memberId is the library ID, e.g. 10987654. */
+    setSuspended: (memberId: string, suspended: boolean) =>
+      request<AdminMemberRow>('PATCH', `/admin/members/${encodeURIComponent(memberId)}/suspension`, { body: { suspended } }),
+    addLibrarian: (body: { name: string; email: string; password: string; memberId?: string }) =>
+      request<AdminMemberRow>('POST', '/admin/staff', { body }),
+    books: () => request<AdminBookRow[]>('GET', '/admin/books'),
+    addBook: (body: { title: string; authors: string; category: string; format: string; shelf?: string; copies: number }) =>
+      request<{ slug: string; title: string }>('POST', '/admin/books', { body }),
+    addCopies: (slug: string, count: number) =>
+      request<unknown>('POST', `/admin/books/${encodeURIComponent(slug)}/copies`, { body: { count } }),
+    fines: () => request<AdminFinesData>('GET', '/admin/fines/summary'),
+    markFinePaid: (loanId: string) => request<unknown>('POST', `/admin/fines/${encodeURIComponent(loanId)}/paid`),
+    reports: (days?: number) => request<AdminReportsData>('GET', '/admin/reports', { query: { days } }),
+    settings: () => request<LibrarySettings>('GET', '/admin/settings'),
+    updateSettings: (body: LibrarySettings) => request<LibrarySettings>('PUT', '/admin/settings', { body }),
   },
 };

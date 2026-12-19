@@ -18,6 +18,7 @@ const ROLES = ["student", "staff", "librarian", "admin"] as const;
 type Role = (typeof ROLES)[number];
 
 const money = (n: number) => Math.round(n * 100) / 100;
+const daysLate = (due: Date, now: Date) => Math.max(0, Math.floor((now.getTime() - due.getTime()) / DAY_MS));
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 type MemberDoc = {
@@ -30,7 +31,7 @@ type MemberDoc = {
   suspended?: boolean;
 };
 
-function adminMember(m: MemberDoc, activeLoans = 0) {
+function adminMember(m: MemberDoc, activeLoans = 0, finesOwed = 0) {
   return {
     id: String(m._id),
     memberId: m.memberId,
@@ -40,6 +41,7 @@ function adminMember(m: MemberDoc, activeLoans = 0) {
     renewalsLeft: m.renewalsLeft,
     suspended: Boolean(m.suspended),
     activeLoans,
+    finesOwed: money(finesOwed),
   };
 }
 
@@ -70,6 +72,17 @@ export async function getOverview() {
     }
   }
 
+  const [recent, byCategory, settings] = await Promise.all([
+    Transaction.find()
+      .sort({ createdAt: -1 })
+      .limit(6)
+      .populate<{ member: { name: string } | null }>("member", "name")
+      .populate<{ book: { title: string } | null }>("book", "title")
+      .lean(),
+    loansByCategory(),
+    getSettings(),
+  ]);
+
   return {
     members,
     suspended,
@@ -78,7 +91,28 @@ export async function getOverview() {
     activeLoans,
     overdueLoans,
     unpaidFines: { count: fines[0]?.count ?? 0, total: money(fines[0]?.total ?? 0) },
+    byCategory,
+    settings,
+    recent: recent.map((t) => ({
+      id: String(t._id),
+      member: t.member?.name ?? "Unknown",
+      title: t.book?.title ?? "Unknown",
+      action: t.action,
+      at: t.createdAt,
+    })),
   };
+}
+
+/** Loans (current and past) per book category, since `since` or all time. */
+async function loansByCategory(since?: Date) {
+  return Loan.aggregate<{ category: string; loans: number }>([
+    ...(since ? [{ $match: { borrowedOn: { $gte: since } } }] : []),
+    { $lookup: { from: "books", localField: "book", foreignField: "_id", as: "book" } },
+    { $unwind: "$book" },
+    { $group: { _id: "$book.category", loans: { $sum: 1 } } },
+    { $project: { _id: 0, category: "$_id", loans: 1 } },
+    { $sort: { loans: -1 } },
+  ]);
 }
 
 /* ---------- members & staff ---------- */
@@ -101,7 +135,19 @@ export async function listMembers(filter: { role?: string; q?: string; suspended
     { $group: { _id: "$member", count: { $sum: 1 } } },
   ]);
   const loansBy = new Map(counts.map((c) => [String(c._id), c.count]));
-  return members.map((m) => adminMember(m, loansBy.get(String(m._id)) ?? 0));
+
+  const now = new Date();
+  const { dailyFine } = await getSettings();
+  const [unpaid, overdue] = await Promise.all([
+    Loan.find({ member: { $in: members.map((m) => m._id) }, fine: { $gt: 0 }, finePaid: false }, "member fine").lean(),
+    Loan.find({ member: { $in: members.map((m) => m._id) }, returnedOn: { $exists: false }, dueDate: { $lt: now } }, "member dueDate").lean(),
+  ]);
+  const owed = new Map<string, number>();
+  const add = (id: unknown, amount: number) => owed.set(String(id), (owed.get(String(id)) ?? 0) + amount);
+  for (const l of unpaid) add(l.member, l.fine);
+  for (const l of overdue) add(l.member, daysLate(l.dueDate, now) * dailyFine);
+
+  return members.map((m) => adminMember(m, loansBy.get(String(m._id)) ?? 0, owed.get(String(m._id)) ?? 0));
 }
 
 /** Suspend or restore an account by its library ID. Admins can't be suspended here. */
@@ -115,12 +161,20 @@ export async function setSuspended(libraryId: string, suspended: unknown) {
   return adminMember(member);
 }
 
-/** Create a librarian account. */
+/** Next free staff ID: L0001, L0002, … */
+async function nextStaffId() {
+  const staff = await Member.find({ memberId: /^L\d+$/ }, "memberId").lean();
+  const max = Math.max(0, ...staff.map((m) => Number(m.memberId.slice(1))));
+  return `L${String(max + 1).padStart(4, "0")}`;
+}
+
+/** Create a librarian account. The staff ID is generated when none is given. */
 export async function addLibrarian(input: { memberId?: unknown; name?: unknown; email?: unknown; password?: unknown }) {
-  const { memberId, name, email, password } = input;
-  if (!isText(memberId) || !isText(name) || !isText(email) || typeof password !== "string") {
-    throw new HttpError(400, "Staff ID, name, email and password are required.");
+  const { name, email, password } = input;
+  if (!isText(name) || !isText(email) || typeof password !== "string") {
+    throw new HttpError(400, "Name, email and password are required.");
   }
+  const memberId = isText(input.memberId) ? input.memberId : await nextStaffId();
   if (password.length < 6) throw new HttpError(400, "Password must be at least 6 characters.");
   if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new HttpError(400, "Enter a valid email address.");
 
@@ -233,6 +287,57 @@ export async function listFines(status = "unpaid") {
     .lean();
 }
 
+/** Everything the Fines page shows: unpaid fines, fines building up on overdue loans, and totals. */
+export async function getFinesSummary() {
+  const now = new Date();
+  const { dailyFine } = await getSettings();
+  const [charged, overdue] = await Promise.all([
+    Loan.find({ fine: { $gt: 0 } })
+      .populate<{ member: { name: string } | null }>("member", "name")
+      .populate<{ book: { title: string } | null }>("book", "title")
+      .sort({ returnedOn: -1 })
+      .lean(),
+    Loan.find({ returnedOn: { $exists: false }, dueDate: { $lt: now } })
+      .populate<{ member: { name: string } | null }>("member", "name")
+      .populate<{ book: { title: string } | null }>("book", "title")
+      .sort({ dueDate: 1 })
+      .lean(),
+  ]);
+
+  const unpaid = charged
+    .filter((l) => !l.finePaid)
+    .map((l) => ({
+      id: String(l._id),
+      member: l.member?.name ?? "Unknown",
+      title: l.book?.title ?? "Unknown",
+      returnedOn: l.returnedOn ?? null,
+      amount: money(l.fine),
+    }));
+  const overdueRows = overdue.map((l) => {
+    const late = daysLate(l.dueDate, now);
+    return {
+      id: String(l._id),
+      member: l.member?.name ?? "Unknown",
+      title: l.book?.title ?? "Unknown",
+      dueDate: l.dueDate,
+      daysLate: late,
+      fine: money(late * dailyFine),
+    };
+  });
+  const sum = (ns: number[]) => money(ns.reduce((a, b) => a + b, 0));
+
+  return {
+    dailyFine,
+    totals: {
+      unpaid: sum(unpaid.map((r) => r.amount)),
+      accruing: sum(overdueRows.map((r) => r.fine)),
+      collected: sum(charged.filter((l) => l.finePaid).map((l) => l.fine)),
+    },
+    unpaid,
+    overdue: overdueRows,
+  };
+}
+
 export async function markFinePaid(loanId: string) {
   if (!mongoose.isValidObjectId(loanId)) throw new HttpError(400, "Invalid loan id.");
   const loan = await Loan.findById(loanId);
@@ -246,22 +351,20 @@ export async function markFinePaid(loanId: string) {
 
 /* ---------- reports ---------- */
 
+/** Reports for the last `days` days, or all time when days isn't given. */
 export async function getReports(daysRaw: unknown) {
-  const days = daysRaw === undefined ? 30 : Number(daysRaw);
-  if (!Number.isInteger(days) || days < 1 || days > 365) throw new HttpError(400, "Days must be between 1 and 365.");
-  const since = new Date(Date.now() - days * DAY_MS);
+  let since: Date | undefined;
+  if (daysRaw !== undefined && daysRaw !== "") {
+    const days = Number(daysRaw);
+    if (!Number.isInteger(days) || days < 1 || days > 365) throw new HttpError(400, "Days must be between 1 and 365.");
+    since = new Date(Date.now() - days * DAY_MS);
+  }
+  const match = since ? [{ $match: { borrowedOn: { $gte: since } } }] : [];
 
-  const [byCategory, topBooks, activity] = await Promise.all([
-    Loan.aggregate<{ category: string; loans: number }>([
-      { $match: { borrowedOn: { $gte: since } } },
-      { $lookup: { from: "books", localField: "book", foreignField: "_id", as: "book" } },
-      { $unwind: "$book" },
-      { $group: { _id: "$book.category", loans: { $sum: 1 } } },
-      { $project: { _id: 0, category: "$_id", loans: 1 } },
-      { $sort: { loans: -1 } },
-    ]),
+  const [byCategory, topBooks, topMembers, byMemberType, fines, activity] = await Promise.all([
+    loansByCategory(since),
     Loan.aggregate<{ slug: string; title: string; loans: number }>([
-      { $match: { borrowedOn: { $gte: since } } },
+      ...match,
       { $group: { _id: "$book", loans: { $sum: 1 } } },
       { $sort: { loans: -1 } },
       { $limit: 5 },
@@ -269,14 +372,51 @@ export async function getReports(daysRaw: unknown) {
       { $unwind: "$book" },
       { $project: { _id: 0, slug: "$book.slug", title: "$book.title", loans: 1 } },
     ]),
+    Loan.aggregate<{ memberId: string; name: string; loans: number }>([
+      ...match,
+      { $group: { _id: "$member", loans: { $sum: 1 } } },
+      { $sort: { loans: -1 } },
+      { $limit: 5 },
+      { $lookup: { from: "members", localField: "_id", foreignField: "_id", as: "member" } },
+      { $unwind: "$member" },
+      { $project: { _id: 0, memberId: "$member.memberId", name: "$member.name", loans: 1 } },
+    ]),
+    Loan.aggregate<{ role: string; loans: number }>([
+      ...match,
+      { $lookup: { from: "members", localField: "member", foreignField: "_id", as: "member" } },
+      { $unwind: "$member" },
+      { $group: { _id: "$member.role", loans: { $sum: 1 } } },
+      { $project: { _id: 0, role: "$_id", loans: 1 } },
+      { $sort: { loans: -1 } },
+    ]),
+    Loan.aggregate<{ _id: boolean; total: number; count: number }>([
+      ...match,
+      { $match: { fine: { $gt: 0 } } },
+      { $group: { _id: "$finePaid", total: { $sum: "$fine" }, count: { $sum: 1 } } },
+    ]),
     Transaction.aggregate<{ _id: string; count: number }>([
-      { $match: { createdAt: { $gte: since } } },
+      ...(since ? [{ $match: { createdAt: { $gte: since } } }] : []),
       { $group: { _id: "$action", count: { $sum: 1 } } },
     ]),
   ]);
 
   const count = (action: string) => activity.find((a) => a._id === action)?.count ?? 0;
-  return { days, borrowed: count("Borrowed"), returned: count("Returned"), byCategory, topBooks };
+  const paid = fines.find((f) => f._id === true);
+  const unpaid = fines.find((f) => f._id === false);
+  return {
+    days: since ? Number(daysRaw) : null,
+    borrowed: count("Borrowed"),
+    returned: count("Returned"),
+    byCategory,
+    topBooks,
+    topMembers,
+    byMemberType,
+    fines: {
+      collected: money(paid?.total ?? 0),
+      unpaid: money(unpaid?.total ?? 0),
+      lateReturns: (paid?.count ?? 0) + (unpaid?.count ?? 0),
+    },
+  };
 }
 
 /* ---------- settings ---------- */

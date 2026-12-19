@@ -1,49 +1,65 @@
 import { useState, type FormEvent } from 'react';
-import { Badge, PageHeader } from '../../components/ui';
+import { Badge, ErrorState, LoadingState, PageHeader } from '../../components/ui';
 import { useToast } from '../../components/Toast';
-import type { Member } from '../../data/types';
+import { useAdminUsers, type UserRow } from '../../lib/adminData';
+import { USE_MOCK } from '../../lib/api';
 import { formatCedis } from '../../lib/dates';
-import { fineFor, isBorrower, useStore } from '../../lib/store';
 
 type Tab = 'members' | 'staff';
 const ROLE = { student: 'Student', staff: 'Staff', librarian: 'Librarian', admin: 'Admin' };
+const borrows = (m: UserRow) => m.role === 'student' || m.role === 'staff';
 
 export default function AdminUsers() {
-  const store = useStore();
+  const users = useAdminUsers();
   const notify = useToast();
   const [tab, setTab] = useState<Tab>('members');
   const [q, setQ] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState<string | null>(null); // id of the row (or "add") being saved
 
-  const list = store.members
-    .filter((m) => (tab === 'members' ? isBorrower(m) : !isBorrower(m)))
+  const header = <PageHeader title="Users" subtitle="Members who borrow, and staff who run the library" search={false} />;
+  if (!users.data) return <>{header}{users.error ? <ErrorState message={users.error} onRetry={users.reload} /> : <LoadingState label="Loading users…" />}</>;
+
+  const all = users.data;
+  const list = all
+    .filter((m) => (tab === 'members' ? borrows(m) : !borrows(m)))
     .filter((m) => `${m.name} ${m.id} ${m.email}`.toLowerCase().includes(q.trim().toLowerCase()));
 
-  const owed = (m: Member) =>
-    store.loans.filter((l) => l.memberId === m.id).reduce((s, l) => s + fineFor(l), 0) +
-    store.pastLoans.filter((p) => p.memberId === m.id && !p.finePaid).reduce((s, p) => s + p.fine, 0);
+  const toggle = async (m: UserRow) => {
+    setBusy(m.id);
+    notify(await users.setSuspended(m.id, !m.suspended));
+    setBusy(null);
+  };
 
-  const addLibrarian = (e: FormEvent) => {
+  const addLibrarian = async (e: FormEvent) => {
     e.preventDefault();
-    const result = store.addStaff(name, email);
+    if (!USE_MOCK && password.length < 6) {
+      notify({ ok: false, message: 'Give the librarian a password of at least 6 characters.' });
+      return;
+    }
+    setBusy('add');
+    const result = await users.addLibrarian(name, email, password);
+    setBusy(null);
     notify(result);
     if (result.ok) {
       setName('');
       setEmail('');
+      setPassword('');
     }
   };
 
   return (
     <>
-      <PageHeader title="Users" subtitle="Members who borrow, and staff who run the library" search={false} />
+      {header}
 
       <div className="tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === 'members'} className={`tab${tab === 'members' ? ' active' : ''}`} onClick={() => setTab('members')}>
-          Members ({store.members.filter(isBorrower).length})
+          Members ({all.filter(borrows).length})
         </button>
         <button type="button" role="tab" aria-selected={tab === 'staff'} className={`tab${tab === 'staff' ? ' active' : ''}`} onClick={() => setTab('staff')}>
-          Staff ({store.members.filter((m) => !isBorrower(m)).length})
+          Staff ({all.filter((m) => !borrows(m)).length})
         </button>
       </div>
 
@@ -66,30 +82,31 @@ export default function AdminUsers() {
               </tr>
             </thead>
             <tbody>
-              {list.map((m) => {
-                const o = owed(m);
-                return (
-                  <tr key={m.id}>
-                    <td className="title-cell"><strong>{m.name}</strong><span>{m.email}</span></td>
-                    <td>{m.id}</td>
-                    <td>{ROLE[m.role]}</td>
-                    {tab === 'members' && <td>{store.loans.filter((l) => l.memberId === m.id).length}</td>}
-                    {tab === 'members' && <td>{o > 0 ? <Badge tone="danger">{formatCedis(o)}</Badge> : formatCedis(0)}</td>}
-                    <td>{m.suspended ? <Badge tone="danger">Suspended</Badge> : <Badge tone="success">Active</Badge>}</td>
-                    <td className="tight">
-                      {m.role !== 'admin' && (
-                        <button
-                          type="button"
-                          className={`btn btn--sm ${m.suspended ? 'btn--outline' : 'btn--danger'}`}
-                          onClick={() => notify(store.setSuspended(m.id, !m.suspended))}
-                        >
-                          {m.suspended ? 'Reactivate' : 'Suspend'}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
+              {list.map((m) => (
+                <tr key={m.id}>
+                  <td className="title-cell"><strong>{m.name}</strong><span>{m.email}</span></td>
+                  <td>{m.id}</td>
+                  <td>{ROLE[m.role]}</td>
+                  {tab === 'members' && <td>{m.activeLoans}</td>}
+                  {tab === 'members' && <td>{m.finesOwed > 0 ? <Badge tone="danger">{formatCedis(m.finesOwed)}</Badge> : formatCedis(0)}</td>}
+                  <td>{m.suspended ? <Badge tone="danger">Suspended</Badge> : <Badge tone="success">Active</Badge>}</td>
+                  <td className="tight">
+                    {m.role !== 'admin' && (
+                      <button
+                        type="button"
+                        className={`btn btn--sm ${m.suspended ? 'btn--outline' : 'btn--danger'}`}
+                        disabled={busy === m.id}
+                        onClick={() => toggle(m)}
+                      >
+                        {busy === m.id ? 'Saving…' : m.suspended ? 'Reactivate' : 'Suspend'}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {list.length === 0 && (
+                <tr><td colSpan={7} className="placeholder">No one matches “{q}”.</td></tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -107,8 +124,15 @@ export default function AdminUsers() {
               <span className="field__label">UG email</span>
               <input className="input" type="email" placeholder="name@ug.edu.gh" value={email} onChange={(e) => setEmail(e.target.value)} />
             </label>
-            <button className="btn" type="submit">Add librarian</button>
+            {!USE_MOCK && (
+              <label className="field">
+                <span className="field__label">Temporary password</span>
+                <input className="input" type="password" autoComplete="new-password" placeholder="At least 6 characters" value={password} onChange={(e) => setPassword(e.target.value)} />
+              </label>
+            )}
+            <button className="btn" type="submit" disabled={busy === 'add'}>{busy === 'add' ? 'Adding…' : 'Add librarian'}</button>
           </form>
+          {!USE_MOCK && <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>The staff ID (L0002, L0003…) is created automatically. Share the password with the librarian privately.</p>}
         </section>
       )}
     </>
