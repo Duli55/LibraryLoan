@@ -303,9 +303,32 @@ select.input { padding-left: 18px; appearance: auto; }
 @media (max-width: 860px) { .shell--admin { background: none; } .stats--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .form-grid { grid-template-columns: 1fr; } .bar__row { grid-template-columns: 110px 1fr 36px; } }
 
+/* ---------- loading & error states ---------- */
+.spinner { display: inline-block; border: 2.5px solid var(--border); border-top-color: var(--brand); border-radius: 50%; animation: spin 0.8s linear infinite; flex-shrink: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.state { display: flex; flex-direction: column; gap: 12px; padding: 20px 4px; }
+.state__row { display: flex; align-items: center; gap: 10px; }
+.skeletons { display: flex; flex-direction: column; gap: 10px; }
+.skeleton { display: block; height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--border-soft) 25%, #e5e9ee 50%, var(--border-soft) 75%); background-size: 200% 100%; animation: shimmer 1.4s ease infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.state--error { align-items: flex-start; gap: 8px; background: var(--danger-bg); color: var(--danger-fg); border-radius: var(--radius); padding: 16px; font-size: 14px; }
+.state--error .btn { margin-top: 4px; }
+.btn.is-loading { pointer-events: none; opacity: 0.7; }
+@media (prefers-reduced-motion: reduce) { .spinner, .skeleton { animation: none; } }
+
+/* ---------- API status (sidebar) ---------- */
+.api-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--on-brand-muted); }
+.api-status i { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
+.api-status--online i { background: #4ade80; }
+.api-status--offline i { background: #f87171; }
+.api-status--checking i { background: #fbbf24; }
+.api-status--mock i { background: var(--accent); }
+
 /* Dark mode: parts that used fixed white or dark colours. */
 :root[data-theme='dark'] .btn--outline { background: var(--surface); color: var(--text); border-color: var(--input-border); }
 :root[data-theme='dark'] .btn--outline:hover { background: var(--border-soft); }
 :root[data-theme='dark'] .nav a.active { background: var(--surface); color: var(--text); }
 :root[data-theme='dark'] .toast { background: #26313d; color: #fff; }
 :root[data-theme='dark'] .link { color: #8fd3e0; }
+:root[data-theme='dark'] .spinner { border-top-color: #8fd3e0; }
+:root[data-theme='dark'] .skeleton { background-image: linear-gradient(90deg, var(--border-soft) 25%, #2f3b48 50%, var(--border-soft) 75%); }

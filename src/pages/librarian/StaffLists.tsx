@@ -1,18 +1,158 @@
 import { useState } from 'react';
+import type { FormEvent } from 'react';
 import { Badge, PageHeader } from '../../components/ui';
 import { useToast } from '../../components/Toast';
 import { formatCedis, formatDate } from '../../lib/dates';
 import { Link } from '../../lib/router';
 import { availability, fineFor, isBorrower, useStore } from '../../lib/store';
+import type { NewBook } from '../../lib/store';
 import { overdueLoans } from './Overview';
 
 /** Simpler librarian pages that are not in the Figma file yet. */
 
+const DEFAULT_NEW_BOOK: NewBook = {
+  title: '',
+  authors: '',
+  category: '',
+  format: 'Print book',
+  shelf: '',
+  copies: 1,
+};
+
 export function StaffCatalog() {
   const store = useStore();
+  const notify = useToast();
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [form, setForm] = useState<NewBook>(DEFAULT_NEW_BOOK);
+
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const trimmed: NewBook = {
+      title: form.title.trim(),
+      authors: form.authors.trim(),
+      category: form.category.trim(),
+      format: form.format,
+      shelf: form.shelf.trim(),
+      copies: Math.max(1, Number(form.copies) || 1),
+    };
+    const result = store.addBook(trimmed);
+    notify(result);
+    if (result.ok) {
+      setForm(DEFAULT_NEW_BOOK);
+      setShowAddForm(false);
+    }
+  };
+
   return (
     <>
-      <PageHeader title="Catalog" subtitle={`${store.books.length} titles · ${store.books.reduce((n, b) => n + b.copies.length, 0)} copies`} />
+      <PageHeader
+        title="Catalog"
+        subtitle={`${store.books.length} titles · ${store.books.reduce((n, b) => n + b.copies.length, 0)} copies`}
+      />
+
+      <div style={{ marginBottom: 16 }}>
+        <button
+          className={`btn${showAddForm ? ' btn--outline' : ''}`}
+          type="button"
+          onClick={() => setShowAddForm((open) => !open)}
+        >
+          {showAddForm ? 'Cancel' : 'Add book'}
+        </button>
+      </div>
+
+      {showAddForm && (
+        <section className="card" style={{ marginBottom: 16 }}>
+          <h2 className="card__title">Add a new book</h2>
+          <form onSubmit={handleSubmit}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+              <label className="field">
+                <span className="field__label">Title</span>
+                <input
+                  className="input"
+                  required
+                  placeholder="e.g. Clean Code"
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                />
+              </label>
+
+              <label className="field">
+                <span className="field__label">Authors</span>
+                <input
+                  className="input"
+                  required
+                  placeholder="e.g. Robert C. Martin"
+                  value={form.authors}
+                  onChange={(e) => setForm({ ...form, authors: e.target.value })}
+                />
+              </label>
+
+              <label className="field">
+                <span className="field__label">Category</span>
+                <input
+                  className="input"
+                  required
+                  placeholder="e.g. Computer Science"
+                  value={form.category}
+                  onChange={(e) => setForm({ ...form, category: e.target.value })}
+                />
+              </label>
+
+              <label className="field">
+                <span className="field__label">Format</span>
+                <select
+                  className="input"
+                  value={form.format}
+                  onChange={(e) => setForm({ ...form, format: e.target.value as NewBook['format'] })}
+                >
+                  <option value="Print book">Print book</option>
+                  <option value="E-book">E-book</option>
+                </select>
+              </label>
+
+              <label className="field">
+                <span className="field__label">Shelf</span>
+                <input
+                  className="input"
+                  required
+                  placeholder="e.g. A3-04"
+                  value={form.shelf}
+                  onChange={(e) => setForm({ ...form, shelf: e.target.value })}
+                />
+              </label>
+
+              <label className="field">
+                <span className="field__label">Copies</span>
+                <input
+                  className="input"
+                  type="number"
+                  min={1}
+                  required
+                  value={form.copies}
+                  onChange={(e) => setForm({ ...form, copies: Number(e.target.value) })}
+                />
+              </label>
+            </div>
+
+            <div className="actions" style={{ paddingTop: 12 }}>
+              <button className="btn" type="submit">
+                Save book
+              </button>
+              <button
+                className="btn btn--outline"
+                type="button"
+                onClick={() => {
+                  setForm(DEFAULT_NEW_BOOK);
+                  setShowAddForm(false);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
+
       <section className="card">
         <div className="table-wrap">
           <table className="table">

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useRouter } from '../lib/router';
+import { ApiStatus } from './ApiStatus';
 import { useStore } from '../lib/store';
 
 const MEMBER_NAV = [
@@ -71,12 +72,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span>
               {currentMember.name} · {ROLE_LABEL[currentMember.role]}
             </span>
+            <ApiStatus />
             {isMember && (
               <button type="button" onClick={() => setDark((d) => !d)} aria-pressed={dark}>
                 {dark ? 'Light mode' : 'Dark mode'}
               </button>
             )}
-            <button type="button" onClick={signOut}>
+            
+           <button type="button" onClick={signOut}>
               Sign out
             </button>
           </div>
