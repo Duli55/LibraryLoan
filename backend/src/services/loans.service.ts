@@ -40,6 +40,9 @@ async function runCheckout(
       ]);
       if (!member) throw new HttpError(404, "Member not found.");
       if (!book) throw new HttpError(404, "Book not found.");
+      if (member.suspended) {
+        throw new HttpError(403, `${member.name}'s account is suspended. See the admin.`);
+      }
 
       const activeLoans = await Loan.countDocuments({
         member: member._id,

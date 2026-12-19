@@ -11,7 +11,7 @@ import {
 } from "../services/loans.service.js";
 import { HttpError } from "../errors/HttpError.js";
 
-export type MemberRole = "student" | "staff" | "librarian";
+export type MemberRole = "student" | "staff" | "librarian" | "admin";
 
 export interface AuthUser {
   id: string;
