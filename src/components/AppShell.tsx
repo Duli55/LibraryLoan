@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useRouter } from '../lib/router';
 import { ApiStatus } from './ApiStatus';
 import { useStore } from '../lib/store';
@@ -35,6 +35,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { path } = useRouter();
   const { currentMember, signOut } = useStore();
   const role = currentMember?.role;
+  const isMember = role === 'student' || role === 'staff';
+  const [dark, setDark] = useState(() => localStorage.getItem('libraloan.theme') === 'dark');
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = isMember && dark ? 'dark' : '';
+    if (isMember) localStorage.setItem('libraloan.theme', dark ? 'dark' : 'light');
+  }, [isMember, dark]);
   const nav = role === 'admin' ? ADMIN_NAV : role === 'librarian' ? STAFF_NAV : MEMBER_NAV;
 
   // Highlight the closest matching item ("/books/x" counts as "Search catalog").
@@ -66,7 +73,13 @@ export function AppShell({ children }: { children: ReactNode }) {
               {currentMember.name} · {ROLE_LABEL[currentMember.role]}
             </span>
             <ApiStatus />
-            <button type="button" onClick={signOut}>
+            {isMember && (
+              <button type="button" onClick={() => setDark((d) => !d)} aria-pressed={dark}>
+                {dark ? 'Light mode' : 'Dark mode'}
+              </button>
+            )}
+            
+           <button type="button" onClick={signOut}>
               Sign out
             </button>
           </div>
