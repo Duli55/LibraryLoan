@@ -168,7 +168,7 @@ export async function issueCopy(libraryId: string, barcodeRaw: string) {
 
 export async function renewLoan(
   loanIdRaw: string,
-  requester: { id: string; role: "student" | "staff" | "librarian" }
+  requester: { id: string; role: "student" | "staff" | "librarian" | "admin" }
 ) {
   const loanId = assertObjectId(loanIdRaw, "loan");
   const session = await mongoose.startSession();
@@ -322,7 +322,7 @@ export async function createReservation(memberIdRaw: string, bookIdRaw: string) 
 
 export async function cancelReservation(
   reservationIdRaw: string,
-  requester: { id: string; role: "student" | "staff" | "librarian" }
+  requester: { id: string; role: "student" | "staff" | "librarian" | "admin" }
 ) {
   const reservationId = assertObjectId(reservationIdRaw, "reservation");
   const session = await mongoose.startSession();
