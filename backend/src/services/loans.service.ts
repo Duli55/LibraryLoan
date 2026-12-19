@@ -40,6 +40,9 @@ async function runCheckout(
       ]);
       if (!member) throw new HttpError(404, "Member not found.");
       if (!book) throw new HttpError(404, "Book not found.");
+      if (member.suspended) {
+        throw new HttpError(403, `${member.name}'s account is suspended. See the admin.`);
+      }
 
       const activeLoans = await Loan.countDocuments({
         member: member._id,
@@ -165,7 +168,7 @@ export async function issueCopy(libraryId: string, barcodeRaw: string) {
 
 export async function renewLoan(
   loanIdRaw: string,
-  requester: { id: string; role: "student" | "staff" | "librarian" }
+  requester: { id: string; role: "student" | "staff" | "librarian" | "admin" }
 ) {
   const loanId = assertObjectId(loanIdRaw, "loan");
   const session = await mongoose.startSession();
@@ -319,7 +322,7 @@ export async function createReservation(memberIdRaw: string, bookIdRaw: string) 
 
 export async function cancelReservation(
   reservationIdRaw: string,
-  requester: { id: string; role: "student" | "staff" | "librarian" }
+  requester: { id: string; role: "student" | "staff" | "librarian" | "admin" }
 ) {
   const reservationId = assertObjectId(reservationIdRaw, "reservation");
   const session = await mongoose.startSession();
