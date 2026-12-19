@@ -1,6 +1,7 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import * as mock from '../data/mock';
 import type { Book, Loan, Member, PastLoan, Reservation, Settings, Transaction, User } from '../data/types';
+import { api, ApiError, errorMessage, SIGNED_OUT_EVENT, tokenStore, USE_MOCK, type ApiMember } from './api';
 import { addDays, daysBetween, formatShort, nowTime } from './dates';
 
 /**
@@ -53,6 +54,8 @@ const newId = (prefix: string) => `${prefix}-${++idCounter}`;
 const SESSION_KEY = 'libraloan.user';
 
 function loadUser(): User | null {
+  // Live mode: a saved user only counts if their login token is still there.
+  if (!USE_MOCK && !tokenStore.get()) return null;
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
     return raw ? (JSON.parse(raw) as User) : null;
@@ -69,6 +72,22 @@ function saveUser(user: User | null) {
     /* storage unavailable: stay signed in for this tab only */
   }
 }
+
+/** Backend member → the Member shape the pages use (library ID as id). */
+function fromApiMember(m: ApiMember): Member {
+  return { id: m.memberId, name: m.name, email: m.email, role: m.role, renewalsLeft: m.renewalsLeft };
+}
+
+/** Which sign-in page each kind of account uses. */
+function modeFor(role: Member['role']): SignInMode {
+  return role === 'admin' ? 'admin' : role === 'librarian' ? 'staff' : 'member';
+}
+
+const WRONG_PAGE: Record<SignInMode, string> = {
+  admin: '“Admin sign in”',
+  staff: '“Staff sign in”',
+  member: 'the member sign in',
+};
 
 function initialState(): State {
   // structuredClone so actions never mutate the mock module.
@@ -144,7 +163,8 @@ interface Store extends State {
   getBook: (id: string) => Book | undefined;
   getMember: (id: string) => Member | undefined;
   findCopy: (barcode: string) => { book: Book; copyLabel: string } | undefined;
-  signIn: (idOrEmail: string, password: string, mode: SignInMode) => Result;
+  /** Mock mode checks the sample data; live mode calls Abbey's POST /auth/login. */
+  signIn: (idOrEmail: string, password: string, mode: SignInMode, remember?: boolean) => Promise<Result>;
   signOut: () => void;
   borrow: (bookId: string) => Result;
   renew: (loanId: string) => Result;
@@ -169,11 +189,40 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(initialState);
   const [user, setUser] = useState<User | null>(loadUser);
 
+  useEffect(() => {
+    if (USE_MOCK) return;
+    // The server rejected the token (expired or invalid): go back to the sign-in page.
+    const onSignedOut = () => {
+      setUser(null);
+      saveUser(null);
+    };
+    window.addEventListener(SIGNED_OUT_EVENT, onSignedOut);
+    // On start, ask the server who the saved token belongs to. This restores "Remember me" logins
+    // after the browser was closed, and signs out a token that has expired.
+    if (tokenStore.get()) {
+      api.auth
+        .me()
+        .then((m) => {
+          const next = { memberId: m.memberId, member: fromApiMember(m) };
+          setUser(next);
+          saveUser(next);
+        })
+        .catch((err) => {
+          // Only a rejected token signs you out; a server that's down keeps the saved login.
+          if (err instanceof ApiError && err.status === 401) {
+            tokenStore.set(null);
+            onSignedOut();
+          }
+        });
+    }
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, onSignedOut);
+  }, []);
+
   const store = useMemo<Store>(() => {
     dailyFineRate = state.settings.dailyFine;
     const getBook = (id: string) => state.books.find((b) => b.id === id);
     const getMember = (id: string) => state.members.find((m) => m.id === id);
-    const currentMember = user ? getMember(user.memberId) ?? null : null;
+    const currentMember = user ? (USE_MOCK ? getMember(user.memberId) : user.member ?? getMember(user.memberId)) ?? null : null;
 
     const findCopy = (barcode: string) => {
       const code = barcode.trim().toUpperCase();
@@ -222,18 +271,34 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       getMember,
       findCopy,
 
-      signIn(idOrEmail, password, mode) {
+      async signIn(idOrEmail, password, mode, remember = false) {
+        if (!idOrEmail.trim()) return { ok: false, message: 'Enter your ID or email.' };
+        if (!password) return { ok: false, message: 'Enter your password.' };
+
+        if (!USE_MOCK) {
+          // Live: Abbey's backend checks the password and returns a token.
+          try {
+            const { token, member: apiMember } = await api.auth.login(idOrEmail.trim(), password, mode === 'staff');
+            const member = fromApiMember(apiMember);
+            const expected = modeFor(member.role);
+            if (mode !== expected) return { ok: false, message: `This account can't sign in here. Use ${WRONG_PAGE[expected]}.` };
+            tokenStore.set(token, remember);
+            const next = { memberId: member.id, member };
+            setUser(next);
+            saveUser(next);
+            return { ok: true, message: `Welcome, ${member.name.split(' ')[0]}` };
+          } catch (err) {
+            return { ok: false, message: errorMessage(err) };
+          }
+        }
+
         const key = idOrEmail.trim().toLowerCase();
         const member = state.members.find((m) => m.id.toLowerCase() === key || m.email.toLowerCase() === key);
         if (!member) return { ok: false, message: 'No account matches that ID or email.' };
-        if (!password) return { ok: false, message: 'Enter your password.' };
         // Mock auth: any non-empty password works. Real checks happen in the backend.
         // Each kind of account signs in on its own page, so admin, librarian and member areas stay separate.
-        const expected: SignInMode = member.role === 'admin' ? 'admin' : member.role === 'librarian' ? 'staff' : 'member';
-        if (mode !== expected) {
-          const where = { admin: '“Admin sign in”', staff: '“Staff sign in”', member: 'the member sign in' }[expected];
-          return { ok: false, message: `This account can't sign in here. Use ${where}.` };
-        }
+        const expected = modeFor(member.role);
+        if (mode !== expected) return { ok: false, message: `This account can't sign in here. Use ${WRONG_PAGE[expected]}.` };
         if (member.suspended) return { ok: false, message: 'This account is suspended. Contact the library admin.' };
         const next = { memberId: member.id };
         setUser(next);
@@ -242,6 +307,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
 
       signOut() {
+        tokenStore.set(null);
         setUser(null);
         saveUser(null);
       },
