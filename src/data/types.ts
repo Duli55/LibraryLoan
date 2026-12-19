@@ -78,4 +78,6 @@ export interface Settings {
 
 export interface User {
   memberId: string;
+  /** Live mode only: the member as the backend returned it at sign-in. */
+  member?: Member;
 }

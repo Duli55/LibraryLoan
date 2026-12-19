@@ -300,3 +300,4 @@ select.input { padding-left: 18px; appearance: auto; }
 .api-status--offline i { background: #f87171; }
 .api-status--checking i { background: #fbbf24; }
 .api-status--mock i { background: var(--accent); }
+.btn .spinner { border-color: rgba(255, 255, 255, 0.45); border-top-color: #fff; margin-right: 8px; }
