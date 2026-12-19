@@ -15,7 +15,6 @@ export const USE_MOCK = (import.meta.env.VITE_USE_MOCK ?? 'true') !== 'false';
 
 const TIMEOUT_MS = 15_000;
 const TOKEN_KEY = 'libraloan.token';
-const DEV_USER_KEY = 'libraloan.devUser';
 
 /* ---------- errors ---------- */
 
@@ -48,59 +47,52 @@ const FRIENDLY: Record<number, string> = {
 
 /* ---------- sign-in details sent with each request ---------- */
 
-/** Real login token (from Abbey's POST /auth/login once it exists). */
+/**
+ * Login token from Abbey's POST /auth/login. It is sent as "Authorization: Bearer <token>".
+ * "Remember me" keeps it in localStorage (survives closing the browser); otherwise sessionStorage (this tab only).
+ */
 export const tokenStore = {
   get(): string | null {
     try {
-      return sessionStorage.getItem(TOKEN_KEY);
+      return localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY);
     } catch {
       return null;
     }
   },
-  set(token: string | null) {
+  set(token: string | null, remember = false) {
     try {
-      if (token) sessionStorage.setItem(TOKEN_KEY, token);
-      else sessionStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(TOKEN_KEY);
+      if (token) (remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, token);
     } catch {
-      /* storage unavailable: this tab only */
+      /* storage unavailable: requests just go without a token */
     }
   },
 };
 
-/**
- * TEMPORARY: NK's backend reads x-dev-user-id / x-dev-role headers until Abbey's JWT login is merged.
- * `id` must be the member's MongoDB _id from the seeded database.
- */
-export interface DevUser {
-  id: string;
-  role: 'student' | 'staff' | 'librarian' | 'admin';
-}
-
-export const devUserStore = {
-  get(): DevUser | null {
-    try {
-      const raw = sessionStorage.getItem(DEV_USER_KEY);
-      return raw ? (JSON.parse(raw) as DevUser) : null;
-    } catch {
-      return null;
-    }
-  },
-  set(user: DevUser | null) {
-    try {
-      if (user) sessionStorage.setItem(DEV_USER_KEY, JSON.stringify(user));
-      else sessionStorage.removeItem(DEV_USER_KEY);
-    } catch {
-      /* storage unavailable */
-    }
-  },
-};
+/** Fired when the server says the login is no longer valid, so the app can return to the sign-in page. */
+export const SIGNED_OUT_EVENT = 'libraloan:signed-out';
 
 function authHeaders(): Record<string, string> {
   const token = tokenStore.get();
-  if (token) return { Authorization: `Bearer ${token}` };
-  const dev = devUserStore.get();
-  if (dev) return { 'x-dev-user-id': dev.id, 'x-dev-role': dev.role };
-  return {};
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+/* ---------- shapes the backend sends ---------- */
+
+/** A member as Abbey's auth routes return it (passwords are never sent). */
+export interface ApiMember {
+  id: string; // MongoDB _id
+  memberId: string; // library ID, e.g. "10987654"
+  name: string;
+  email: string;
+  role: 'student' | 'staff' | 'librarian' | 'admin';
+  renewalsLeft: number;
+}
+
+export interface AuthResult {
+  token: string;
+  member: ApiMember;
 }
 
 /* ---------- core request ---------- */
@@ -148,7 +140,10 @@ export async function request<T>(method: Method, path: string, options: { body?:
   }
 
   if (!res.ok) {
-    if (res.status === 401) tokenStore.set(null);
+    if (res.status === 401 && tokenStore.get()) {
+      tokenStore.set(null);
+      window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+    }
     const serverMessage =
       payload && typeof payload === 'object' && 'error' in payload && typeof (payload as { error: unknown }).error === 'string'
         ? (payload as { error: string }).error
@@ -180,11 +175,14 @@ export const api = {
   },
 
   auth: {
-    /** Abbey (not built yet): returns a token and the signed-in member. */
-    login: (idOrEmail: string, password: string) =>
-      request<{ token: string; member: unknown }>('POST', '/auth/login', { body: { idOrEmail, password } }),
-    /** Abbey (not built yet) */
-    me: () => request<unknown>('GET', '/auth/me'),
+    /** Abbey: staff=true for "Staff sign in" (librarians only), false for members. */
+    login: (idOrEmail: string, password: string, staff: boolean) =>
+      request<AuthResult>('POST', '/auth/login', { body: { idOrEmail, password, staff } }),
+    /** Abbey: new student account. */
+    register: (body: { memberId: string; name: string; email: string; password: string }) =>
+      request<AuthResult>('POST', '/auth/register', { body }),
+    /** Abbey: the member the current token belongs to. */
+    me: () => request<ApiMember>('GET', '/auth/me'),
   },
 
   books: {

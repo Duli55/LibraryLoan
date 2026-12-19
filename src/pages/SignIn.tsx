@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { BookCover } from '../components/ui';
+import { BookCover, Spinner } from '../components/ui';
+import { USE_MOCK } from '../lib/api';
 import { useStore, type SignInMode } from '../lib/store';
 
 const COPY: Record<SignInMode, { title: string; hint: string; label: string; placeholder: string }> = {
@@ -22,10 +23,16 @@ export default function SignIn() {
     .map((bid) => books.find((b) => b.id === bid))
     .filter((b) => b !== undefined);
 
-  const submit = (e: FormEvent) => {
+  const [pending, setPending] = useState(false);
+
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (pending) return;
     setInfo('');
-    const result = signIn(id, password, mode);
+    setError('');
+    setPending(true);
+    const result = await signIn(id, password, mode, remember);
+    setPending(false);
     if (!result.ok) setError(result.message);
     // On success the app re-renders into the dashboard.
   };
@@ -100,8 +107,8 @@ export default function SignIn() {
             </button>
           </div>
 
-          <button className="btn btn--block" type="submit">
-            Sign in
+          <button className={`btn btn--block${pending ? ' is-loading' : ''}`} type="submit" disabled={pending}>
+            {pending ? <><Spinner size={16} /> Signing in…</> : 'Sign in'}
           </button>
 
           <p className="muted signin__modes">
@@ -118,7 +125,15 @@ export default function SignIn() {
           </p>
 
           <p className="muted" style={{ textAlign: 'center', fontSize: 12 }}>
-            Demo accounts (any password): member <b>10987654</b> · librarian <b>L0001</b> · admin <b>A0001</b>
+            {USE_MOCK ? (
+              <>
+                Demo accounts (any password): member <b>10987654</b> · librarian <b>L0001</b> · admin <b>A0001</b>
+              </>
+            ) : (
+              <>
+                Seeded accounts (password <b>password123</b>): member <b>10987654</b> · librarian <b>L0001</b>
+              </>
+            )}
           </p>
         </form>
       </section>
