@@ -332,3 +332,4 @@ select.input { padding-left: 18px; appearance: auto; }
 :root[data-theme='dark'] .link { color: #8fd3e0; }
 :root[data-theme='dark'] .spinner { border-top-color: #8fd3e0; }
 :root[data-theme='dark'] .skeleton { background-image: linear-gradient(90deg, var(--border-soft) 25%, #2f3b48 50%, var(--border-soft) 75%); }
+.btn .spinner { border-color: rgba(255, 255, 255, 0.45); border-top-color: #fff; margin-right: 8px; }

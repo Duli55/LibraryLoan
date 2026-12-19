@@ -62,6 +62,10 @@ export function createAuthRouter(requireAuth: RequestHandler) {
       const passwordOk = member ? await bcrypt.compare(password, member.password) : false;
       if (!member || !passwordOk) throw new HttpError(401, "Incorrect ID or password.");
 
+      if (member.suspended) {
+        throw new HttpError(403, "This account is suspended. Contact the library admin.");
+      }
+
       if (staff === true && member.role !== "librarian") {
         throw new HttpError(403, "That account is not a staff account.");
       }
@@ -81,6 +85,7 @@ export function createAuthRouter(requireAuth: RequestHandler) {
       const user = (req as typeof req & { user?: AuthUser }).user;
       const member = user ? await Member.findById(user.id) : null;
       if (!member) throw new HttpError(401, "Account not found. Please sign in again.");
+      if (member.suspended) throw new HttpError(403, "This account is suspended. Contact the library admin.");
       res.json({ data: publicMember(member) });
     } catch (err) {
       next(err);

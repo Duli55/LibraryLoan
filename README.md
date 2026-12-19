@@ -76,7 +76,7 @@ const renew = useAction(() => api.loans.renew(id), 'Renewed.');
 ```
 
 - Errors from the backend (`{ "error": "Member already has 5 loans." }`) are shown as they are. Network problems, timeouts (15 s) and server errors get friendly messages.
-- Sign-in: until Abbey's login is merged, NK's backend reads the temporary `x-dev-user-id` / `x-dev-role` headers (`devUserStore` in `api.ts`). After that, the token from `POST /auth/login` is sent as `Authorization: Bearer …` (`tokenStore`).
+- Sign-in: with `VITE_USE_MOCK=false` the Sign in page calls Abbey's `POST /auth/login` (librarians use **Staff sign in**). The token is sent as `Authorization: Bearer …` on every request; "Remember me" keeps it after the browser closes. If the server rejects the token, the app goes back to the sign-in page. Seeded accounts use the password `password123`.
 
 ## Project layout
 
