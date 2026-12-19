@@ -7,6 +7,7 @@ export const members = [
   { memberId: "10987657", name: "Kwame Adjei", email: "kwame.adjei@st.ug.edu.gh", role: "student", renewalsLeft: 2 },
   { memberId: "10987658", name: "Ama Sarpong", email: "ama.sarpong@ug.edu.gh", role: "staff", renewalsLeft: 5 },
   { memberId: "L0001", name: "Kofi Boateng", email: "kofi.boateng@ug.edu.gh", role: "librarian", renewalsLeft: 0 },
+  { memberId: "A0001", name: "Akosua Darko", email: "admin@ug.edu.gh", role: "admin", renewalsLeft: 0 },
 ] as const;
 
 export const books = [
