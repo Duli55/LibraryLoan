@@ -23,17 +23,19 @@ export default function Fines() {
       {accruing.length > 0 && (
         <section className="card">
           <h2 className="card__title">Building up now</h2>
-          <table className="table">
-            <tbody>
-              {accruing.map((l) => (
-                <tr key={l.id}>
-                  <td>{store.getBook(l.bookId)?.title}</td>
-                  <td>Due {formatDate(l.dueDate)}</td>
-                  <td>{formatCedis(fineFor(l))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-wrap">
+            <table className="table">
+              <tbody>
+                {accruing.map((l) => (
+                  <tr key={l.id}>
+                    <td>{store.getBook(l.bookId)?.title}</td>
+                    <td>Due {formatDate(l.dueDate)}</td>
+                    <td>{formatCedis(fineFor(l))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 

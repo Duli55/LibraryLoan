@@ -78,7 +78,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {dark ? 'Light mode' : 'Dark mode'}
               </button>
             )}
-            
            <button type="button" onClick={signOut}>
               Sign out
             </button>

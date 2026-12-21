@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import type { Book } from '../data/types';
 import { useRouter } from '../lib/router';
 import type { Tone } from '../lib/store';
@@ -37,7 +37,12 @@ export function BookCover({
 
 export function SearchBox() {
   const { navigate, query } = useRouter();
-  const [value, setValue] = useState(query.get('q') ?? '');
+  const q = query.get('q') ?? '';
+  const [value, setValue] = useState(q);
+
+  useEffect(() => {
+    setValue(q);
+  }, [q]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
