@@ -332,4 +332,26 @@ select.input { padding-left: 18px; appearance: auto; }
 :root[data-theme='dark'] .link { color: #8fd3e0; }
 :root[data-theme='dark'] .spinner { border-top-color: #8fd3e0; }
 :root[data-theme='dark'] .skeleton { background-image: linear-gradient(90deg, var(--border-soft) 25%, #2f3b48 50%, var(--border-soft) 75%); }
+/* Dark mode: tabs and danger buttons */
+:root[data-theme='dark'] .tab {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--input-border);
+}
+
+:root[data-theme='dark'] .tab.active {
+  background: var(--brand-dark);
+  color: #fff;
+  border-color: var(--brand-dark);
+}
+
+:root[data-theme='dark'] .btn--danger {
+  background: var(--surface);
+  color: var(--danger-fg);
+  border-color: var(--danger-fg);
+}
+
+:root[data-theme='dark'] .btn--danger:hover {
+  background: var(--danger-bg);
+}
 .btn .spinner { border-color: rgba(255, 255, 255, 0.45); border-top-color: #fff; margin-right: 8px; }
