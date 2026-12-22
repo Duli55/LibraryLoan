@@ -35,13 +35,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { path } = useRouter();
   const { currentMember, signOut } = useStore();
   const role = currentMember?.role;
-  const isMember = role === 'student' || role === 'staff';
+  const canUseTheme =
+  role === 'student' ||
+  role === 'staff' ||
+  role === 'librarian';
   const [dark, setDark] = useState(() => localStorage.getItem('libraloan.theme') === 'dark');
 
   useEffect(() => {
-    document.documentElement.dataset.theme = isMember && dark ? 'dark' : '';
-    if (isMember) localStorage.setItem('libraloan.theme', dark ? 'dark' : 'light');
-  }, [isMember, dark]);
+    document.documentElement.dataset.theme = canUseTheme && dark ? 'dark' : '';
+    if (canUseTheme) localStorage.setItem('libraloan.theme', dark ? 'dark' : 'light');
+  }, [canUseTheme, dark]);
   const nav = role === 'admin' ? ADMIN_NAV : role === 'librarian' ? STAFF_NAV : MEMBER_NAV;
 
   // Highlight the closest matching item ("/books/x" counts as "Search catalog").
@@ -73,7 +76,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {currentMember.name} · {ROLE_LABEL[currentMember.role]}
             </span>
             <ApiStatus />
-            {isMember && (
+            {canUseTheme && (
               <button type="button" onClick={() => setDark((d) => !d)} aria-pressed={dark}>
                 {dark ? 'Light mode' : 'Dark mode'}
               </button>
