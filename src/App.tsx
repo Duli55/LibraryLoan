@@ -9,6 +9,8 @@ import Dashboard from './pages/member/Dashboard';
 import Fines from './pages/member/Fines';
 import MyLoans from './pages/member/MyLoans';
 import Reservations from './pages/member/Reservations';
+import Help from './pages/member/Help';
+
 import IssueReturn from './pages/librarian/IssueReturn';
 import Overview from './pages/librarian/Overview';
 import { StaffCatalog, StaffMembers, StaffOverdues, StaffReports } from './pages/librarian/StaffLists';
@@ -34,6 +36,8 @@ const ROUTES: Route[] = [
   { path: '/loans', area: 'member', render: () => <MyLoans /> },
   { path: '/reservations', area: 'member', render: () => <Reservations /> },
   { path: '/fines', area: 'member', render: () => <Fines /> },
+    { path: '/help', area: 'member', render: () => <Help /> },
+
   { path: '/books/:id', area: 'any', render: (p) => <BookDetails id={p.id} /> },
   { path: '/staff', area: 'librarian', render: () => <Overview /> },
   { path: '/staff/desk', area: 'librarian', render: () => <IssueReturn /> },
