@@ -9,7 +9,9 @@ const MEMBER_NAV = [
   { to: '/loans', label: 'My loans' },
   { to: '/reservations', label: 'Reservations' },
   { to: '/fines', label: 'Fines' },
+  { to: '/help', label: 'Help & Support' },
 ];
+
 
 const STAFF_NAV = [
   { to: '/staff', label: 'Overview' },
