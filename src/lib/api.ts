@@ -95,6 +95,30 @@ export interface AuthResult {
   member: ApiMember;
 }
 
+/* ---------- the signed-in member (Emmanuel's GET /api/me/summary) ---------- */
+
+export interface ApiBookLite {
+  slug: string;
+  title: string;
+  authors: string;
+  coverColor: string;
+}
+
+export interface MeSummary {
+  renewalsLeft: number;
+  dailyFine: number;
+  loans: { id: string; book: ApiBookLite | null; barcode: string; borrowedOn: string; dueDate: string }[];
+  history: { id: string; book: ApiBookLite | null; borrowedOn: string; returnedOn: string; fine: number; finePaid: boolean }[];
+  reservations: {
+    id: string;
+    book: ApiBookLite | null;
+    placedOn: string;
+    status: 'waiting' | 'ready';
+    holdUntil: string | null;
+    position: number;
+  }[];
+}
+
 /* ---------- admin (Emmanuel's /api/admin routes, admin login only) ---------- */
 
 export interface AdminMemberRow {
@@ -254,6 +278,11 @@ export const api = {
       request<unknown[]>('GET', '/books', { query }),
     /** NK (not built yet) */
     get: (idOrSlug: string) => request<unknown>('GET', `/books/${encodeURIComponent(idOrSlug)}`),
+  },
+
+  me: {
+    /** Everything the member pages need: loans, history, fines, reservations. */
+    summary: () => request<MeSummary>('GET', '/me/summary'),
   },
 
   loans: {

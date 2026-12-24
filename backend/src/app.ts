@@ -7,6 +7,7 @@ import { createAuthRouter } from "./routes/auth.routes.js";
 import { createLoansRouter } from "./routes/loans.routes.js";
 import { createLoansReadRouter } from "./routes/loans.read.routes.js";
 import { createAdminRouter } from "./routes/admin.routes.js";
+import { createMeRouter } from "./routes/me.routes.js";
 
 export function createApp() {
   const app = express();
@@ -28,6 +29,7 @@ export function createApp() {
   app.use("/api", loansReadRouter);
   app.use("/api", loansRouter);
   app.use("/api/admin", requireAuth, requireRole("admin"), createAdminRouter());
+  app.use("/api/me", requireAuth, createMeRouter());
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof HttpError) {

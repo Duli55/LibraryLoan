@@ -23,7 +23,7 @@ export function BookCover({
   showTitle = true,
   style,
 }: {
-  book: Book;
+  book: Pick<Book, 'title' | 'coverColor'>;
   className?: string;
   showTitle?: boolean;
   style?: CSSProperties;
