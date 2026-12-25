@@ -1,11 +1,9 @@
 import mongoose, { Types } from "mongoose";
 import { Book, Feedback, Loan, Member, Reservation, Transaction } from "../models/index.js";
+import { getLibrarySettings } from "../config/settings.js";
 import { HttpError } from "../errors/HttpError.js";
 
 const DAY_MS = 86_400_000;
-export const MAX_LOANS = 5;
-export const DAILY_FINE = 1; // GH₵ per overdue day; align with mock.DAILY_FINE
-export const HOLD_DAYS = 3;
 
 function addDays(base: Date, days: number): Date {
   return new Date(base.getTime() + days * DAY_MS);
@@ -29,6 +27,7 @@ async function runCheckout(
   barcode?: string,
   reservationId?: Types.ObjectId
 ) {
+  const settings = await getLibrarySettings();
   const session = await mongoose.startSession();
   try {
     let result: { loan: unknown; dueDate: Date } | undefined;
@@ -45,8 +44,8 @@ async function runCheckout(
         member: member._id,
         returnedOn: { $exists: false },
       }).session(session);
-      if (activeLoans >= MAX_LOANS) {
-        throw new HttpError(409, `${member.name} already has ${MAX_LOANS} active loans.`);
+      if (activeLoans >= settings.maxLoans) {
+        throw new HttpError(409, `${member.name} already has ${settings.maxLoans} active loans.`);
       }
 
       const duplicate = await Loan.findOne({
@@ -89,7 +88,8 @@ async function runCheckout(
       await book.save({ session });
 
       const now = new Date();
-      const dueDate = addDays(now, book.loanPeriodDays);
+      const loanDays = book.loanPeriodDays ?? settings.defaultLoanDays;
+      const dueDate = addDays(now, loanDays);
 
       const [loan] = await Loan.create(
         [
@@ -168,6 +168,7 @@ export async function renewLoan(
   requester: { id: string; role: "student" | "staff" | "librarian" }
 ) {
   const loanId = assertObjectId(loanIdRaw, "loan");
+  const settings = await getLibrarySettings();
   const session = await mongoose.startSession();
 
   try {
@@ -206,7 +207,8 @@ export async function renewLoan(
         throw new HttpError(409, "Someone has reserved this book, so it cannot be renewed.");
       }
 
-      loan.dueDate = addDays(loan.dueDate, book.loanPeriodDays);
+      const loanDays = book.loanPeriodDays ?? settings.defaultLoanDays;
+      loan.dueDate = addDays(loan.dueDate, loanDays);
       loan.renewals += 1;
       member.renewalsLeft -= 1;
 
@@ -224,6 +226,7 @@ export async function returnCopy(barcodeRaw: string) {
   const code = barcodeRaw.trim().toUpperCase();
   if (!code) throw new HttpError(400, "Barcode is required.");
 
+  const settings = await getLibrarySettings();
   const session = await mongoose.startSession();
   try {
     let summary: { loan: unknown; fine: number; promotedReservation: unknown } | undefined;
@@ -239,7 +242,7 @@ export async function returnCopy(barcodeRaw: string) {
       if (!book) throw new HttpError(404, "Book not found.");
 
       const now = new Date();
-      const fine = daysOverdue(loan.dueDate, now) * DAILY_FINE;
+      const fine = daysOverdue(loan.dueDate, now) * settings.dailyFine;
       loan.returnedOn = now;
       loan.fine = fine;
       loan.finePaid = fine === 0;
@@ -260,7 +263,7 @@ export async function returnCopy(barcodeRaw: string) {
 
       if (nextInLine) {
         nextInLine.status = "ready";
-        nextInLine.holdUntil = addDays(now, HOLD_DAYS);
+        nextInLine.holdUntil = addDays(now, settings.holdDays);
         await nextInLine.save({ session });
       }
 

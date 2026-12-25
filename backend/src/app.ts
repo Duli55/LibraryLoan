@@ -3,6 +3,7 @@ import cors from "cors";
 import mongoose from "mongoose";
 import { HttpError } from "./errors/HttpError.js";
 import { optionalAuth, requireAuth, requireRole } from "./middleware/devAuth.js";
+import { createBooksRouter } from "./routes/books.routes.js";
 import { createLoansRouter } from "./routes/loans.routes.js";
 import { createLoansReadRouter } from "./routes/loans.read.routes.js";
 
@@ -19,9 +20,11 @@ export function createApp() {
   // Attach user if headers are present on public feedback submissions
   app.use("/api/feedback", optionalAuth);
 
+  const booksRouter = createBooksRouter();
   const loansRouter = createLoansRouter(requireAuth, requireRole);
   const loansReadRouter = createLoansReadRouter(requireAuth, requireRole);
 
+  app.use("/api", booksRouter);
   app.use("/api", loansReadRouter);
   app.use("/api", loansRouter);
 
