@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import { HttpError } from "./errors/HttpError.js";
 import { optionalAuth, requireAuth, requireRole } from "./middleware/auth.js";
 import { createAuthRouter } from "./routes/auth.routes.js";
+import { createBooksRouter } from "./routes/books.routes.js";
 import { createLoansRouter } from "./routes/loans.routes.js";
 import { createLoansReadRouter } from "./routes/loans.read.routes.js";
 import { createAdminRouter } from "./routes/admin.routes.js";
@@ -26,6 +27,7 @@ export function createApp() {
   const loansRouter = createLoansRouter(requireAuth, requireRole);
   const loansReadRouter = createLoansReadRouter(requireAuth, requireRole);
 
+  app.use("/api", createBooksRouter());
   app.use("/api", loansReadRouter);
   app.use("/api", loansRouter);
   app.use("/api/admin", requireAuth, requireRole("admin"), createAdminRouter());
