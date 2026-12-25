@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import type { FormEvent } from 'react';
 import { BookCover, PageHeader, initials } from '../../components/ui';
 import { useToast } from '../../components/Toast';
-import { MAX_LOANS } from '../../data/mock';
 import { addDays, formatCedis, formatDate } from '../../lib/dates';
-import { fineFor, useStore } from '../../lib/store';
+import { fineFor, isBorrower, useStore } from '../../lib/store';
 
 type Mode = 'issue' | 'return';
 
@@ -13,9 +13,10 @@ export default function IssueReturn() {
   const [memberId, setMemberId] = useState('');
   const [barcode, setBarcode] = useState('');
   const [mode, setMode] = useState<Mode>('issue');
+  const barcodeInputRef = useRef<HTMLInputElement>(null);
 
   const member = store.getMember(memberId.trim());
-  const validMember = member && member.role !== 'librarian' ? member : undefined;
+  const validMember = member && isBorrower(member) ? member : undefined;
   const memberLoans = validMember ? store.loans.filter((l) => l.memberId === validMember.id) : [];
   const memberFines = validMember
     ? store.pastLoans.filter((p) => p.memberId === validMember.id && !p.finePaid).reduce((s, p) => s + p.fine, 0) +
@@ -25,19 +26,33 @@ export default function IssueReturn() {
   const found = barcode.trim() ? store.findCopy(barcode) : undefined;
   const loanForCopy = store.loans.find((l) => l.barcode === barcode.trim().toUpperCase());
 
-  const reset = () => setBarcode('');
+  const canConfirm = Boolean(found) && (mode === 'issue' ? Boolean(validMember) : Boolean(loanForCopy));
+
+  const reset = (currentMode: Mode) => {
+    setBarcode('');
+    if (currentMode === 'issue') {
+      setMemberId('');
+    }
+    requestAnimationFrame(() => barcodeInputRef.current?.focus());
+  };
 
   const confirm = () => {
+    if (!canConfirm) return;
     const result = mode === 'issue' ? store.issue(memberId, barcode) : store.returnCopy(barcode);
     notify(result);
-    if (result.ok) reset();
+    if (result.ok) reset(mode);
+  };
+
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    confirm();
   };
 
   return (
     <>
       <PageHeader title="Issue / Return" subtitle="Process a checkout or return at the desk" />
 
-      <div className="desk">
+      <form className="desk" onSubmit={handleSubmit}>
         <section className="card">
           <h2 className="card__title">1. Member</h2>
           <label className="field">
@@ -71,14 +86,30 @@ export default function IssueReturn() {
           <h2 className="card__title step">2. Item</h2>
           <label className="field">
             <span className="field__label">Scan or enter barcode</span>
-            <input className="input" placeholder="e.g. CS-0051-02" value={barcode} onChange={(e) => setBarcode(e.target.value)} />
+            <input
+              ref={barcodeInputRef}
+              className="input"
+              placeholder="e.g. CS-0051-02"
+              value={barcode}
+              onChange={(e) => setBarcode(e.target.value)}
+            />
           </label>
 
           <div className="actions" style={{ paddingTop: 0 }}>
-            <button className={`btn${mode === 'issue' ? '' : ' btn--outline'}`} type="button" onClick={() => setMode('issue')} aria-pressed={mode === 'issue'}>
+            <button
+              className={`btn${mode === 'issue' ? '' : ' btn--outline'}`}
+              type="button"
+              onClick={() => setMode('issue')}
+              aria-pressed={mode === 'issue'}
+            >
               Issue book
             </button>
-            <button className={`btn${mode === 'return' ? '' : ' btn--outline'}`} type="button" onClick={() => setMode('return')} aria-pressed={mode === 'return'}>
+            <button
+              className={`btn${mode === 'return' ? '' : ' btn--outline'}`}
+              type="button"
+              onClick={() => setMode('return')}
+              aria-pressed={mode === 'return'}
+            >
               Return book
             </button>
           </div>
@@ -110,7 +141,7 @@ export default function IssueReturn() {
                       <tr><td>Loan period</td><td>{found.book.loanPeriodDays} days</td></tr>
                       <tr>
                         <td>Loans after issue</td>
-                        <td>{validMember ? `${memberLoans.length + 1} of ${MAX_LOANS}` : '—'}</td>
+                        <td>{validMember ? `${memberLoans.length + 1} of ${store.settings.maxLoans}` : '—'}</td>
                       </tr>
                     </>
                   ) : loanForCopy ? (
@@ -128,16 +159,15 @@ export default function IssueReturn() {
 
               <button
                 className="btn btn--block"
-                type="button"
-                onClick={confirm}
-                disabled={mode === 'issue' ? !validMember : !loanForCopy}
+                type="submit"
+                disabled={!canConfirm}
               >
                 {mode === 'issue' ? 'Confirm loan' : 'Confirm return'}
               </button>
             </>
           )}
         </section>
-      </div>
+      </form>
     </>
   );
 }

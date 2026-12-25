@@ -1,4 +1,4 @@
-import type { Book, Loan, Member, PastLoan, Reservation, Transaction } from './types';
+import type { Book, Loan, Member, PastLoan, Reservation, Settings, Transaction } from './types';
 
 /**
  * Mock data for the frontend. Replace these with API calls once the backend exists.
@@ -8,10 +8,18 @@ export const TODAY = '2026-11-24';
 export const MAX_LOANS = 5;
 export const DAILY_FINE = 0.5; // GH₵ per day overdue
 export const ACTIVE_MEMBERS = 1284;
+
+export const DEFAULT_SETTINGS: Settings = {
+  maxLoans: MAX_LOANS,
+  loanPeriodDays: 14,
+  dailyFine: DAILY_FINE,
+  renewalsPerSemester: 5,
+  holdDays: 3,
+};
 export const BASE_LOANS_TODAY = 24;
 export const BASE_RETURNS_TODAY = 18;
 
-export const CATEGORIES = ['Computer Science', 'Literature'];
+export const CATEGORIES = ['Computer Science', 'Literature', 'Mathematics', 'Business', 'Law', 'Medicine'];
 export const FORMATS = ['Print book', 'E-book'];
 
 export const members: Member[] = [
@@ -21,6 +29,7 @@ export const members: Member[] = [
   { id: '10987657', name: 'Kwame Adjei', email: 'kwame.adjei@st.ug.edu.gh', role: 'student', renewalsLeft: 2 },
   { id: '10987658', name: 'Ama Sarpong', email: 'ama.sarpong@ug.edu.gh', role: 'staff', renewalsLeft: 5 },
   { id: 'L0001', name: 'Kofi Boateng', email: 'kofi.boateng@ug.edu.gh', role: 'librarian', renewalsLeft: 0 },
+  { id: 'A0001', name: 'Akosua Darko', email: 'admin@ug.edu.gh', role: 'admin', renewalsLeft: 0 },
 ];
 
 export const books: Book[] = [
@@ -132,6 +141,8 @@ export const loans: Loan[] = [
 export const pastLoans: PastLoan[] = [
   { id: 'pl-1', bookId: 'introduction-to-algorithms', memberId: '10987654', borrowedOn: '2026-10-02', returnedOn: '2026-10-14', fine: 0, finePaid: true },
   { id: 'pl-2', bookId: 'the-pragmatic-programmer', memberId: '10987654', borrowedOn: '2026-09-09', returnedOn: '2026-09-26', fine: 3, finePaid: true },
+  { id: 'pl-3', bookId: 'database-system-concepts', memberId: '10987657', borrowedOn: '2026-10-01', returnedOn: '2026-10-24', fine: 4.5, finePaid: false },
+  { id: 'pl-4', bookId: 'clean-code', memberId: '10987655', borrowedOn: '2026-10-10', returnedOn: '2026-10-28', fine: 2, finePaid: false },
 ];
 
 export const reservations: Reservation[] = [

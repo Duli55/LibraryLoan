@@ -1,4 +1,5 @@
-export type Role = 'student' | 'staff' | 'librarian';
+/** student/staff borrow books · librarian runs the desk · admin manages the whole system */
+export type Role = 'student' | 'staff' | 'librarian' | 'admin';
 
 export interface Member {
   id: string; // library ID, e.g. "10987654"
@@ -6,6 +7,7 @@ export interface Member {
   email: string;
   role: Role;
   renewalsLeft: number;
+  suspended?: boolean; // set by an admin; suspended accounts can't sign in or borrow
 }
 
 export type CopyStatus = 'in' | 'out' | 'held';
@@ -65,6 +67,17 @@ export interface Transaction {
   time: string; // "10:42"
 }
 
+/** Library-wide rules an admin can change. */
+export interface Settings {
+  maxLoans: number;
+  loanPeriodDays: number;
+  dailyFine: number; // GH₵ per late day
+  renewalsPerSemester: number;
+  holdDays: number; // days a ready reservation is kept
+}
+
 export interface User {
   memberId: string;
+  /** Live mode only: the member as the backend returned it at sign-in. */
+  member?: Member;
 }

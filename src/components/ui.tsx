@@ -1,7 +1,7 @@
-import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import type { Book } from '../data/types';
 import { useRouter } from '../lib/router';
-import type { Tone } from '../lib/store';
+import { useStore, type Tone } from '../lib/store';
 
 export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <span className={`badge badge--${tone}`}>{children}</span>;
@@ -23,7 +23,7 @@ export function BookCover({
   showTitle = true,
   style,
 }: {
-  book: Book;
+  book: Pick<Book, 'title' | 'coverColor'>;
   className?: string;
   showTitle?: boolean;
   style?: CSSProperties;
@@ -35,14 +35,23 @@ export function BookCover({
   );
 }
 
+const CATALOG_PATH = { student: '/catalog', staff: '/catalog', librarian: '/staff/catalog', admin: '/admin/books' } as const;
+
 export function SearchBox() {
   const { navigate, query } = useRouter();
-  const [value, setValue] = useState(query.get('q') ?? '');
+  const { currentMember } = useStore();
+  const catalog = CATALOG_PATH[currentMember?.role ?? 'student'];
+  const q = query.get('q') ?? '';
+  const [value, setValue] = useState(q);
+
+  useEffect(() => {
+    setValue(q);
+  }, [q]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const q = value.trim();
-    navigate(q ? `/catalog?q=${encodeURIComponent(q)}` : '/catalog');
+    navigate(q ? `${catalog}?q=${encodeURIComponent(q)}` : catalog);
   };
 
   return (
@@ -79,4 +88,47 @@ export function initials(name: string) {
     .slice(0, 2)
     .join('')
     .toUpperCase();
+}
+
+/* ---------- loading & error states (use with useAsync / useAction from lib/useAsync.ts) ---------- */
+
+export function Spinner({ size = 20 }: { size?: number }) {
+  return <span className="spinner" style={{ width: size, height: size }} aria-hidden="true" />;
+}
+
+/** Shown while a page or card is waiting for the server. */
+export function LoadingState({ label = 'Loading…', rows = 3 }: { label?: string; rows?: number }) {
+  return (
+    <div className="state" role="status" aria-live="polite">
+      <div className="state__row">
+        <Spinner />
+        <span className="muted">{label}</span>
+      </div>
+      <div className="skeletons" aria-hidden="true">
+        {Array.from({ length: rows }, (_, i) => (
+          <span key={i} className="skeleton" style={{ width: `${90 - i * 12}%` }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Shown when loading failed. The message comes from the server or a friendly default in lib/api.ts. */
+export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div className="state state--error" role="alert">
+      <strong>Couldn’t load this</strong>
+      <span>{message}</span>
+      {onRetry && (
+        <button type="button" className="btn btn--outline btn--sm" onClick={onRetry}>
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Shown when a list loaded fine but has nothing in it. */
+export function EmptyState({ children }: { children: ReactNode }) {
+  return <p className="placeholder">{children}</p>;
 }

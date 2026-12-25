@@ -1,29 +1,33 @@
 import { LoansTable } from '../../components/LoansTable';
-import { PageHeader, StatCard } from '../../components/ui';
+import { ErrorState, LoadingState, PageHeader, StatCard } from '../../components/ui';
 import { formatCedis, formatDate } from '../../lib/dates';
-import { fineFor, useStore } from '../../lib/store';
+import { useMemberData } from '../../lib/memberData';
 
 export default function MyLoans() {
-  const store = useStore();
-  const me = store.currentMember!;
-  const myLoans = store.loans.filter((l) => l.memberId === me.id);
-  const history = store.pastLoans.filter((p) => p.memberId === me.id);
+  const member = useMemberData();
+  const header = <PageHeader title="My loans" subtitle="Track due dates and renew items" />;
+
+  if (!member.data) {
+    return <>{header}{member.error ? <ErrorState message={member.error} onRetry={member.reload} /> : <LoadingState label="Loading your loans…" />}</>;
+  }
+
+  const { loans, history, renewalsLeft } = member.data;
   const outstanding =
-    history.filter((p) => !p.finePaid).reduce((sum, p) => sum + p.fine, 0) + myLoans.reduce((sum, l) => sum + fineFor(l), 0);
+    history.filter((p) => !p.finePaid).reduce((sum, p) => sum + p.fine, 0) + loans.reduce((sum, l) => sum + l.fine, 0);
 
   return (
     <>
-      <PageHeader title="My loans" subtitle="Track due dates and renew items" />
+      {header}
 
       <div className="stats">
-        <StatCard label="Active loans" value={myLoans.length} />
-        <StatCard label="Renewals left" value={me.renewalsLeft} />
+        <StatCard label="Active loans" value={loans.length} />
+        <StatCard label="Renewals left" value={renewalsLeft} />
         <StatCard label="Outstanding fines" value={formatCedis(outstanding)} tone={outstanding > 0 ? 'danger' : 'success'} />
       </div>
 
       <section className="card">
         <h2 className="card__title">Active loans</h2>
-        <LoansTable loans={myLoans} />
+        <LoansTable loans={loans} onRenew={member.renew} />
       </section>
 
       <section className="card">
@@ -44,7 +48,7 @@ export default function MyLoans() {
               <tbody>
                 {history.map((p) => (
                   <tr key={p.id}>
-                    <td>{store.getBook(p.bookId)?.title}</td>
+                    <td>{p.book.title}</td>
                     <td>{formatDate(p.borrowedOn)}</td>
                     <td>{formatDate(p.returnedOn)}</td>
                     <td>{formatCedis(p.fine)}</td>

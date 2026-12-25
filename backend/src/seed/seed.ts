@@ -2,7 +2,8 @@ import "dotenv/config";
 import mongoose, { Types } from "mongoose";
 import bcrypt from "bcryptjs";
 import { connectDB } from "../config/db";
-import { Member, Book, Loan, Reservation, Transaction, Feedback } from "../models";
+import { Member, Book, Loan, Reservation, Transaction, Feedback, Settings } from "../models";
+import { DEFAULT_SETTINGS } from "../models/Settings";
 import * as data from "./data";
 
 function lookup(map: Map<string, Types.ObjectId>, key: string, kind: string): Types.ObjectId {
@@ -22,6 +23,7 @@ async function seed() {
     Reservation.deleteMany({}),
     Transaction.deleteMany({}),
     Feedback.deleteMany({}),
+    Settings.deleteMany({}),
   ]);
 
   await Promise.all([Member.syncIndexes(), Book.syncIndexes(), Loan.syncIndexes()]);
@@ -59,6 +61,8 @@ async function seed() {
   const feedback = await Feedback.insertMany(
     data.feedback.map((f) => ({ ...f, member: member(f.member) }))
   );
+
+  await Settings.create(DEFAULT_SETTINGS);
 
   console.log("Seed complete:");
   console.table({

@@ -1,22 +1,31 @@
-import { Badge, PageHeader } from '../../components/ui';
+import { useState } from 'react';
+import { Badge, ErrorState, LoadingState, PageHeader } from '../../components/ui';
 import { useToast } from '../../components/Toast';
 import { formatDate } from '../../lib/dates';
+import { useMemberData } from '../../lib/memberData';
 import { Link } from '../../lib/router';
-import { useStore } from '../../lib/store';
+import type { Result } from '../../lib/store';
 
 export default function Reservations() {
-  const store = useStore();
+  const member = useMemberData();
   const notify = useToast();
-  const me = store.currentMember!;
-  const mine = store.reservations.filter((r) => r.memberId === me.id);
+  const [busy, setBusy] = useState<string | null>(null);
+  const header = <PageHeader title="Reservations" subtitle="Books you’re waiting for or can collect" />;
 
-  /** Position in the queue for a waiting reservation (1 = next). */
-  const position = (bookId: string, placedOn: string) =>
-    store.reservations.filter((r) => r.bookId === bookId && r.status === 'waiting' && r.placedOn <= placedOn).length;
+  if (!member.data) {
+    return <>{header}{member.error ? <ErrorState message={member.error} onRetry={member.reload} /> : <LoadingState label="Loading your reservations…" />}</>;
+  }
+  const mine = member.data.reservations;
+
+  const run = async (key: string, action: () => Promise<Result>) => {
+    setBusy(key);
+    notify(await action());
+    setBusy(null);
+  };
 
   return (
     <>
-      <PageHeader title="Reservations" subtitle="Books you’re waiting for or can collect" />
+      {header}
 
       <section className="card">
         <h2 className="card__title">Your reservations</h2>
@@ -36,40 +45,40 @@ export default function Reservations() {
                 </tr>
               </thead>
               <tbody>
-                {mine.map((r) => {
-                  const book = store.getBook(r.bookId)!;
-                  return (
-                    <tr key={r.id}>
-                      <td className="title-cell">
-                        <Link to={`/books/${book.id}`}><strong>{book.title}</strong></Link>
-                        <span>{book.authors}</span>
-                      </td>
-                      <td>{formatDate(r.placedOn)}</td>
-                      <td>
-                        {r.status === 'ready' ? (
-                          <Badge tone="success">Ready · hold until {formatDate(r.holdUntil!)}</Badge>
-                        ) : (
-                          <Badge tone="neutral">Waiting · #{position(r.bookId, r.placedOn)} in queue</Badge>
-                        )}
-                      </td>
-                      <td className="tight">
-                        <div style={{ display: 'flex', gap: 8 }}>
-                          {r.status === 'ready' && (
-                            <button className="btn" type="button" onClick={() => notify(store.pickUp(r.id))}>
-                              Check out
-                            </button>
-                          )}
-                          <button className="btn btn--outline" type="button" onClick={() => notify(store.cancelReservation(r.id))}>
-                            Cancel
+                {mine.map((r) => (
+                  <tr key={r.id}>
+                    <td className="title-cell">
+                      <Link to={`/books/${r.book.id}`}><strong>{r.book.title}</strong></Link>
+                      <span>{r.book.authors}</span>
+                    </td>
+                    <td>{formatDate(r.placedOn)}</td>
+                    <td>
+                      {r.status === 'ready' ? (
+                        <Badge tone="success">Ready{r.holdUntil ? ` · hold until ${formatDate(r.holdUntil)}` : ''}</Badge>
+                      ) : (
+                        <Badge tone="neutral">Waiting · #{r.position} in queue</Badge>
+                      )}
+                    </td>
+                    <td className="tight">
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        {r.status === 'ready' && member.pickUp && (
+                          <button className="btn" type="button" disabled={busy !== null} onClick={() => run(`pick-${r.id}`, () => member.pickUp!(r.id))}>
+                            {busy === `pick-${r.id}` ? 'Checking out…' : 'Check out'}
                           </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
+                        )}
+                        <button className="btn btn--outline" type="button" disabled={busy !== null} onClick={() => run(`cancel-${r.id}`, () => member.cancel(r.id))}>
+                          {busy === `cancel-${r.id}` ? 'Cancelling…' : 'Cancel'}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
+        )}
+        {!member.pickUp && mine.some((r) => r.status === 'ready') && (
+          <p className="muted" style={{ marginTop: 12 }}>Books marked Ready can be collected at the library desk.</p>
         )}
       </section>
     </>

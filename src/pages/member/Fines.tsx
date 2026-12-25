@@ -1,20 +1,29 @@
-import { Badge, PageHeader, StatCard } from '../../components/ui';
-import { DAILY_FINE } from '../../data/mock';
+import { Badge, ErrorState, LoadingState, PageHeader, StatCard } from '../../components/ui';
 import { formatCedis, formatDate } from '../../lib/dates';
-import { fineFor, useStore } from '../../lib/store';
+import { useMemberData } from '../../lib/memberData';
 
 export default function Fines() {
-  const store = useStore();
-  const me = store.currentMember!;
-  const charged = store.pastLoans.filter((p) => p.memberId === me.id && p.fine > 0);
-  const accruing = store.loans.filter((l) => l.memberId === me.id && fineFor(l) > 0);
+  const member = useMemberData();
+
+  if (!member.data) {
+    return (
+      <>
+        <PageHeader title="Fines" />
+        {member.error ? <ErrorState message={member.error} onRetry={member.reload} /> : <LoadingState label="Loading your fines…" />}
+      </>
+    );
+  }
+
+  const { loans, history, dailyFine } = member.data;
+  const charged = history.filter((p) => p.fine > 0);
+  const accruing = loans.filter((l) => l.fine > 0);
   const unpaid = charged.filter((p) => !p.finePaid).reduce((s, p) => s + p.fine, 0);
-  const pending = accruing.reduce((s, l) => s + fineFor(l), 0);
+  const pending = accruing.reduce((s, l) => s + l.fine, 0);
   const paid = charged.filter((p) => p.finePaid).reduce((s, p) => s + p.fine, 0);
 
   return (
     <>
-      <PageHeader title="Fines" subtitle={`Late returns are charged ${formatCedis(DAILY_FINE)} per day`} />
+      <PageHeader title="Fines" subtitle={`Late returns are charged ${formatCedis(dailyFine)} per day`} />
 
       <div className="stats">
         <StatCard label="Outstanding" value={formatCedis(unpaid + pending)} tone={unpaid + pending > 0 ? 'danger' : 'success'} />
@@ -24,17 +33,19 @@ export default function Fines() {
       {accruing.length > 0 && (
         <section className="card">
           <h2 className="card__title">Building up now</h2>
-          <table className="table">
-            <tbody>
-              {accruing.map((l) => (
-                <tr key={l.id}>
-                  <td>{store.getBook(l.bookId)?.title}</td>
-                  <td>Due {formatDate(l.dueDate)}</td>
-                  <td>{formatCedis(fineFor(l))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-wrap">
+            <table className="table">
+              <tbody>
+                {accruing.map((l) => (
+                  <tr key={l.id}>
+                    <td>{l.book.title}</td>
+                    <td>Due {formatDate(l.dueDate)}</td>
+                    <td>{formatCedis(l.fine)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 
@@ -56,7 +67,7 @@ export default function Fines() {
               <tbody>
                 {charged.map((p) => (
                   <tr key={p.id}>
-                    <td>{store.getBook(p.bookId)?.title}</td>
+                    <td>{p.book.title}</td>
                     <td>{formatDate(p.returnedOn)}</td>
                     <td>{formatCedis(p.fine)}</td>
                     <td>
