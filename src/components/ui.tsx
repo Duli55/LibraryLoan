@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import type { Book } from '../data/types';
 import { useRouter } from '../lib/router';
-import type { Tone } from '../lib/store';
+import { useStore, type Tone } from '../lib/store';
 
 export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <span className={`badge badge--${tone}`}>{children}</span>;
@@ -35,8 +35,12 @@ export function BookCover({
   );
 }
 
+const CATALOG_PATH = { student: '/catalog', staff: '/catalog', librarian: '/staff/catalog', admin: '/admin/books' } as const;
+
 export function SearchBox() {
   const { navigate, query } = useRouter();
+  const { currentMember } = useStore();
+  const catalog = CATALOG_PATH[currentMember?.role ?? 'student'];
   const q = query.get('q') ?? '';
   const [value, setValue] = useState(q);
 
@@ -47,7 +51,7 @@ export function SearchBox() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const q = value.trim();
-    navigate(q ? `/catalog?q=${encodeURIComponent(q)}` : '/catalog');
+    navigate(q ? `${catalog}?q=${encodeURIComponent(q)}` : catalog);
   };
 
   return (

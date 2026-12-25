@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { Badge, PageHeader } from '../../components/ui';
 import { useToast } from '../../components/Toast';
 import { formatCedis, formatDate } from '../../lib/dates';
-import { Link } from '../../lib/router';
+import { Link, useRouter } from '../../lib/router';
 import { availability, fineFor, isBorrower, useStore } from '../../lib/store';
 import type { NewBook } from '../../lib/store';
 import { overdueLoans } from './Overview';
@@ -22,6 +22,9 @@ const DEFAULT_NEW_BOOK: NewBook = {
 export function StaffCatalog() {
   const store = useStore();
   const notify = useToast();
+  const { query } = useRouter();
+  const q = (query.get('q') ?? '').trim().toLowerCase();
+  const books = q ? store.books.filter((b) => [b.title, b.authors, b.category, b.shelf].some((s) => s.toLowerCase().includes(q))) : store.books;
   const [showAddForm, setShowAddForm] = useState(false);
   const [form, setForm] = useState<NewBook>(DEFAULT_NEW_BOOK);
 
@@ -165,7 +168,7 @@ export function StaffCatalog() {
               </tr>
             </thead>
             <tbody>
-              {store.books.map((b) => {
+              {books.map((b) => {
                 const a = availability(b, store.reservations, store.loans);
                 return (
                   <tr key={b.id}>
