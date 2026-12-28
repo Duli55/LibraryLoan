@@ -43,6 +43,36 @@ export default function IssueReturn() {
     if (result.ok) reset(mode);
   };
 
+  const handleModeButton = (targetMode: Mode) => {
+    if (mode !== targetMode) {
+      setMode(targetMode);
+      requestAnimationFrame(() => barcodeInputRef.current?.focus());
+      return;
+    }
+
+    if (targetMode === 'issue') {
+      if (!validMember) {
+        notify({ ok: false, message: 'Enter a valid member library ID.' });
+        return;
+      }
+      if (!barcode.trim()) {
+        notify({ ok: false, message: 'Scan or enter a barcode to issue.' });
+        barcodeInputRef.current?.focus();
+        return;
+      }
+    } else {
+      if (!barcode.trim()) {
+        notify({ ok: false, message: 'Scan or enter a barcode to return.' });
+        barcodeInputRef.current?.focus();
+        return;
+      }
+    }
+
+    const result = targetMode === 'issue' ? store.issue(memberId, barcode) : store.returnCopy(barcode);
+    notify(result);
+    if (result.ok) reset(targetMode);
+  };
+
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     confirm();
@@ -99,7 +129,7 @@ export default function IssueReturn() {
             <button
               className={`btn${mode === 'issue' ? '' : ' btn--outline'}`}
               type="button"
-              onClick={() => setMode('issue')}
+              onClick={() => handleModeButton('issue')}
               aria-pressed={mode === 'issue'}
             >
               Issue book
@@ -107,7 +137,7 @@ export default function IssueReturn() {
             <button
               className={`btn${mode === 'return' ? '' : ' btn--outline'}`}
               type="button"
-              onClick={() => setMode('return')}
+              onClick={() => handleModeButton('return')}
               aria-pressed={mode === 'return'}
             >
               Return book
