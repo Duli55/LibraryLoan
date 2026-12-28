@@ -1,13 +1,25 @@
-import { Badge, BookCover, PageHeader } from '../../components/ui';
+import { useState } from 'react';
+import { Badge, BookCover, ErrorState, LoadingState, PageHeader } from '../../components/ui';
 import { useToast } from '../../components/Toast';
+import { useBook } from '../../lib/catalogData';
 import { formatShort } from '../../lib/dates';
 import { Link } from '../../lib/router';
-import { availability, useStore } from '../../lib/store';
+import { useStore, type Result } from '../../lib/store';
 
 export default function BookDetails({ id }: { id: string }) {
   const store = useStore();
   const notify = useToast();
-  const book = store.getBook(id);
+  const { book, notFound, error, reload, borrow, reserve } = useBook(id);
+  const [busy, setBusy] = useState<'borrow' | 'reserve' | null>(null);
+
+  if (!book && !notFound) {
+    return (
+      <>
+        <PageHeader title="Book details" />
+        {error ? <ErrorState message={error} onRetry={reload} /> : <LoadingState label="Loading the book…" />}
+      </>
+    );
+  }
 
   if (!book) {
     return (
@@ -20,7 +32,12 @@ export default function BookDetails({ id }: { id: string }) {
     );
   }
 
-  const avail = availability(book, store.reservations, store.loans);
+  const avail = book.avail;
+  const act = async (kind: 'borrow' | 'reserve', action: typeof borrow) => {
+    setBusy(kind);
+    notify((await action(book)) as Result);
+    setBusy(null);
+  };
   const role = store.currentMember?.role;
   const isLibrarian = role === 'librarian' || role === 'admin'; // staff view: no Borrow/Reserve buttons
 
@@ -56,11 +73,11 @@ export default function BookDetails({ id }: { id: string }) {
 
           {!isLibrarian && (
             <div className="actions">
-              <button className="btn" type="button" disabled={avail.available === 0} onClick={() => notify(store.borrow(book.id))}>
-                Borrow this book
+              <button className="btn" type="button" disabled={avail.available === 0 || busy !== null} onClick={() => act('borrow', borrow)}>
+                {busy === 'borrow' ? 'Borrowing…' : 'Borrow this book'}
               </button>
-              <button className="btn btn--outline" type="button" onClick={() => notify(store.reserve(book.id))}>
-                Reserve
+              <button className="btn btn--outline" type="button" disabled={busy !== null} onClick={() => act('reserve', reserve)}>
+                {busy === 'reserve' ? 'Reserving…' : 'Reserve'}
               </button>
             </div>
           )}
@@ -71,14 +88,14 @@ export default function BookDetails({ id }: { id: string }) {
           <table className="table">
             <tbody>
               {book.copies.map((copy) => {
-                const loan = store.loans.find((l) => l.barcode === copy.barcode);
+                const due = book.dueDates[copy.barcode];
                 return (
                   <tr key={copy.barcode}>
                     <td>{copy.label}</td>
                     <td>
                       {copy.status === 'in' && <Badge tone="success">In</Badge>}
                       {copy.status === 'held' && <Badge tone="danger">On hold</Badge>}
-                      {copy.status === 'out' && loan && <Badge tone="warning">Due {formatShort(loan.dueDate)}</Badge>}
+                      {copy.status === 'out' && <Badge tone="warning">{due ? `Due ${formatShort(due)}` : 'On loan'}</Badge>}
                     </td>
                   </tr>
                 );
