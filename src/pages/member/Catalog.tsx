@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { Badge, BookCover, PageHeader } from '../../components/ui';
+import { Badge, BookCover, ErrorState, LoadingState, PageHeader } from '../../components/ui';
 import { useToast } from '../../components/Toast';
 import { CATEGORIES, FORMATS } from '../../data/mock';
+import { useCatalog, type CatalogBook } from '../../lib/catalogData';
 import { Link, useRouter } from '../../lib/router';
-import { availability, useStore } from '../../lib/store';
+import type { Result } from '../../lib/store';
 
 type Availability = 'all' | 'available' | 'unavailable';
 
 export default function Catalog() {
-  const store = useStore();
+  const catalog = useCatalog();
   const notify = useToast();
+  const [busy, setBusy] = useState<string | null>(null); // book being borrowed or reserved
   const { query } = useRouter();
   const q = (query.get('q') ?? '').trim().toLowerCase();
 
@@ -17,8 +19,22 @@ export default function Catalog() {
   const [draft, setDraft] = useState({ category: 'all', availability: 'all' as Availability, format: 'all' });
   const [applied, setApplied] = useState(draft);
 
-  const results = store.books
-    .map((book) => ({ book, avail: availability(book, store.reservations, store.loans) }))
+  const header = <PageHeader title="Search catalog" subtitle="Browse and borrow from the library collection" />;
+  if (!catalog.books) {
+    return <>{header}{catalog.error ? <ErrorState message={catalog.error} onRetry={catalog.reload} /> : <LoadingState label="Loading the catalog…" />}</>;
+  }
+
+  // Categories from the sample list plus any the admin has added.
+  const categories = [...new Set([...CATEGORIES, ...catalog.books.map((b) => b.category)])];
+
+  const act = async (book: CatalogBook, action: (b: CatalogBook) => Promise<Result>) => {
+    setBusy(book.id);
+    notify(await action(book));
+    setBusy(null);
+  };
+
+  const results = catalog.books
+    .map((book) => ({ book, avail: book.avail }))
     .filter(({ book, avail }) => {
       if (q && ![book.title, book.authors, book.shelf, ...book.copies.map((c) => c.barcode)].some((s) => s.toLowerCase().includes(q)))
         return false;
@@ -31,7 +47,7 @@ export default function Catalog() {
 
   return (
     <>
-      <PageHeader title="Search catalog" subtitle="Browse and borrow from the library collection" />
+      {header}
 
       <div className="catalog">
         <form
@@ -46,7 +62,7 @@ export default function Catalog() {
             <span className="field__label">Category</span>
             <select className="input" value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value })}>
               <option value="all">All categories</option>
-              {CATEGORIES.map((c) => (
+              {categories.map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
@@ -108,12 +124,12 @@ export default function Catalog() {
               <div className="result__actions">
                 <Badge tone={avail.tone}>{avail.label}</Badge>
                 {avail.available > 0 ? (
-                  <button className="btn" type="button" onClick={() => notify(store.borrow(book.id))}>
-                    Borrow
+                  <button className="btn" type="button" disabled={busy === book.id} onClick={() => act(book, catalog.borrow)}>
+                    {busy === book.id ? 'Borrowing…' : 'Borrow'}
                   </button>
                 ) : (
-                  <button className="btn" type="button" onClick={() => notify(store.reserve(book.id))}>
-                    Reserve
+                  <button className="btn" type="button" disabled={busy === book.id} onClick={() => act(book, catalog.reserve)}>
+                    {busy === book.id ? 'Reserving…' : 'Reserve'}
                   </button>
                 )}
               </div>

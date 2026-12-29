@@ -95,6 +95,23 @@ export interface AuthResult {
   member: ApiMember;
 }
 
+/* ---------- books (NK's GET /books routes) ---------- */
+
+export interface ApiBook {
+  _id: string; // what POST /loans/borrow and POST /reservations need as bookId
+  slug: string;
+  title: string;
+  authors: string;
+  category: string;
+  format: 'Print book' | 'E-book';
+  shelf?: string;
+  branch?: string;
+  loanPeriodDays: number;
+  coverColor?: string;
+  copies: { barcode: string; label: string; status: 'in' | 'out' | 'held' }[];
+  availability: { total: number; available: number; held: number; onLoan: number; holds: number; nextDueDate?: string | null };
+}
+
 /* ---------- the signed-in member (Emmanuel's GET /api/me/summary) ---------- */
 
 export interface ApiBookLite {
@@ -273,11 +290,11 @@ export const api = {
   },
 
   books: {
-    /** NK (not built yet) */
-    list: (query: { q?: string; category?: string; available?: boolean; format?: string } = {}) =>
-      request<unknown[]>('GET', '/books', { query }),
-    /** NK (not built yet) */
-    get: (idOrSlug: string) => request<unknown>('GET', `/books/${encodeURIComponent(idOrSlug)}`),
+    /** NK's GET /books: all books with copy counts. q searches title, authors and slug. */
+    list: (query: { q?: string; category?: string; format?: string } = {}) =>
+      request<ApiBook[]>('GET', '/books', { query }),
+    /** NK's GET /books/:slug: one book, with the next due date when all copies are out. */
+    get: (slug: string) => request<ApiBook>('GET', `/books/${encodeURIComponent(slug)}`),
   },
 
   me: {
@@ -288,7 +305,7 @@ export const api = {
   loans: {
     /** My active loans (librarians get all active loans). */
     mine: () => request<unknown[]>('GET', '/loans'),
-    borrow: (bookId: string) => request<unknown>('POST', '/loans/borrow', { body: { bookId } }),
+    borrow: (bookId: string) => request<{ dueDate: string }>('POST', '/loans/borrow', { body: { bookId } }),
     renew: (loanId: string) => request<unknown>('POST', `/loans/${encodeURIComponent(loanId)}/renew`),
   },
 

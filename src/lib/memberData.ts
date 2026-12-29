@@ -52,7 +52,6 @@ export interface MemberView {
   loans: LoanRow[];
   history: HistoryRow[];
   reservations: ReservationRow[];
-  /** Sample data only, until NK's GET /books exists. */
   recommended: Book[];
 }
 
@@ -140,8 +139,10 @@ function useMockMember(): MemberData {
 
 function useLiveMember(): MemberData {
   const { data, error, reload } = useAsync(async (): Promise<MemberView> => {
-    const s = await api.me.summary();
+    // Books are only for the "Recommended" shelf, so a failure there doesn't stop the page.
+    const [s, books] = await Promise.all([api.me.summary(), api.books.list().catch(() => [])]);
     const today = toIso(new Date());
+    const borrowed = new Set(s.loans.map((l) => l.book?.slug));
     return {
       today,
       renewalsLeft: s.renewalsLeft,
@@ -174,7 +175,21 @@ function useLiveMember(): MemberData {
         holdUntil: r.holdUntil ? day(r.holdUntil) : null,
         position: r.position,
       })),
-      recommended: [],
+      recommended: books
+        .filter((b) => !borrowed.has(b.slug))
+        .slice(0, 4)
+        .map((b) => ({
+          id: b.slug,
+          title: b.title,
+          authors: b.authors,
+          category: b.category,
+          format: b.format,
+          shelf: b.shelf ?? '',
+          branch: b.branch ?? 'Main Library',
+          loanPeriodDays: b.loanPeriodDays,
+          coverColor: b.coverColor ?? '#0f4c5c',
+          copies: b.copies,
+        })),
     };
   }, []);
 
